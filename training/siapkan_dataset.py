@@ -30,6 +30,7 @@ from validation import (  # noqa: E402
     RASIO_JARI,
     cek_kualitas_roi,
     ke_piksel,
+    menghadap_kamera,
     sisi_dari_label,
 )
 
@@ -78,6 +79,10 @@ def proses(label):
     tinggi, lebar = foto.shape[:2]
     if not empat_jari_lurus(titik, lebar, tinggi):
         return None, "jari menekuk", sisi_mediapipe
+    # Dengan sisi dari CSV, telapak harus menghadap kamera. Kalau tidak, fotonya punggung tangan
+    # atau label kanan/kiri di CSV salah (beberapa telapak kiri berlabel "palmar right").
+    if not menghadap_kamera(titik, label["sisi"], lebar, tinggi):
+        return None, "label kanan/kiri tidak cocok", sisi_mediapipe
     roi = palm.potong_roi(foto, titik)
     if roi is None:
         return None, "kotak telapak keluar foto", sisi_mediapipe
