@@ -72,7 +72,7 @@ def embedding_valid(embedding):
 def create_app(database_url=None):
     load_dotenv(os.path.join(FOLDER_BACKEND, ".env"))
     database_url = database_url or os.environ.get("DATABASE_URL", DATABASE_BAWAAN)
-    batas_bawaan = baca_batas(os.environ.get("BATAS"), 0.5)
+    batas_bawaan = baca_batas(os.environ.get("BATAS"), 0.45)
 
     app = Flask(__name__)
     engine = db.buat_engine(database_url)
@@ -120,12 +120,15 @@ def create_app(database_url=None):
             )
 
         with Session(engine) as s:
-            terdaftar = db.semua_tangan(s, model.NAMA_MODEL)
+            semua = db.semua_tangan(s, model.NAMA_MODEL)
+        # Tangan kanan hanya dibandingkan dengan tangan kanan, kiri dengan kiri.
+        terdaftar = [t for t in semua if t["sisi"] == hasil["sisi"]]
         jarak = hitung_jarak(hasil["embedding"], terdaftar)
         terdekat = jarak[0] if jarak else None
 
         if terdekat is None:
-            status, pesan = "tidak_dikenal", "Belum ada yang terdaftar dengan model ini"
+            status = "tidak_dikenal"
+            pesan = f"Belum ada tangan {hasil['sisi']} yang terdaftar dengan model ini"
         elif terdekat["jarak"] < batas:
             status, pesan = "dikenali", f"Dikenali sebagai {terdekat['nama']}"
         else:
@@ -169,7 +172,7 @@ def create_app(database_url=None):
         if body.get("persetujuan") is not True:
             return galat("Pendaftaran butuh persetujuan")
         if not model.model_siap():
-            return galat("Model belum dibuat")
+            return galat("Model belum ada")
         sisi = body.get("sisi")
         if sisi not in db.SISI:
             return galat("Sisi tangan harus kiri atau kanan")

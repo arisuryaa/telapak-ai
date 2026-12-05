@@ -29,12 +29,13 @@ def body_daftar(embedding, **ubah):
     return body
 
 
-def test_tanpa_model_berhenti_setelah_roi(client):
+def test_tanpa_file_model_berhenti_setelah_roi(client, monkeypatch):
+    monkeypatch.setattr(model, "model_siap", lambda: False)  # pura-pura belum ada file model
     p = client.get("/api/pengaturan").get_json()
-    assert p["model"] is None and p["model_siap"] is False
+    assert p["model_siap"] is False
 
     r = client.post("/api/scan", json={"foto": FOTO}).get_json()
-    assert r["status"] == "gagal" and r["pesan"].startswith("Model belum dibuat")
+    assert r["status"] == "gagal" and r["pesan"].startswith("Model belum ada")
     judul = [l["judul"] for l in r["langkah"]]
     assert judul == [
         "Foto dari kamera",
@@ -121,6 +122,15 @@ def test_model_lain_tidak_dibandingkan(client, model_palsu, monkeypatch):
     monkeypatch.setattr(model, "NAMA_MODEL", "model-baru")
     r = client.post("/api/scan", json={"foto": FOTO}).get_json()
     assert r["status"] == "tidak_dikenal" and r["jarak"] == []
+
+
+def test_hanya_dibandingkan_dengan_sisi_yang_sama(client, model_palsu):
+    e = ambil_sampel(client)["embedding"]
+    # Embedding tangan kanan disimpan sebagai tangan KIRI: scan tangan kanan tidak boleh cocok.
+    client.post("/api/orang", json=body_daftar(e, sisi="kiri"))
+    r = client.post("/api/scan", json={"foto": FOTO}).get_json()
+    assert r["status"] == "tidak_dikenal" and r["jarak"] == []
+    assert r["pesan"] == "Belum ada tangan kanan yang terdaftar dengan model ini"
 
 
 def test_batas(client, model_palsu, monkeypatch):

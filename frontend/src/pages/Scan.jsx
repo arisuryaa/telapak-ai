@@ -67,8 +67,8 @@ export default function Scan() {
 
       {pengaturan && !pengaturan.model_siap && (
         <Pesan jenis="peringatan">
-          Model belum dibuat. Scan tetap berjalan sampai tahap potong ROI, tetapi belum bisa
-          mengenali orang. Isi <code>backend/model.py</code> untuk memasang model.
+          File model belum ada. Scan tetap berjalan sampai tahap garis telapak, tetapi belum bisa
+          mengenali orang. Jalankan <code>training/latih.py</code> lalu jalankan ulang backend.
         </Pesan>
       )}
 

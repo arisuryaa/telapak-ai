@@ -11,8 +11,9 @@ info:
     2. **Scan**: kirim satu foto ke `POST /api/scan`. Server membandingkan embedding foto itu
        dengan semua tangan terdaftar dan menjawab siapa pemiliknya.
 
-    Embedding dibuat oleh model di `backend/model.py`. Selama model belum dibuat,
+    Embedding dibuat oleh model ResNet50 di `backend/model.py`. Selama file model belum ada,
     `/api/sampel` dan `/api/scan` berhenti setelah tahap potong ROI.
+    Scan hanya dibandingkan dengan tangan terdaftar yang sisinya sama (kanan dengan kanan).
 servers:
   - url: /
     description: Server yang sedang membuka halaman ini (127.0.0.1:5000 atau localhost:5173)

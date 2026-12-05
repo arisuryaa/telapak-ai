@@ -54,4 +54,5 @@ def embedding_palsu(roi):
 @pytest.fixture
 def model_palsu(monkeypatch):
     monkeypatch.setattr(model, "NAMA_MODEL", "palsu")
+    monkeypatch.setattr(model, "model_siap", lambda: True)
     monkeypatch.setattr(model, "buat_embedding", embedding_palsu)

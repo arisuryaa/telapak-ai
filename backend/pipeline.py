@@ -67,7 +67,7 @@ def proses_foto(foto):
 
     # 4. Ubah ROI menjadi embedding dengan model
     if not model.model_siap():
-        hasil["gagal"] = "Model belum dibuat. Isi fungsi buat_embedding di backend/model.py"
+        hasil["gagal"] = "Model belum ada. Jalankan training dulu: training/latih.py"
         return hasil
     hasil["embedding"] = [float(x) for x in model.buat_embedding(roi["roi"])]
     return hasil

@@ -253,8 +253,8 @@ export default function Register() {
 
       {modelBelumAda && (
         <Pesan jenis="peringatan">
-          Model belum dibuat, jadi belum bisa mendaftar. Isi <code>backend/model.py</code> lalu
-          jalankan ulang backend.
+          File model belum ada, jadi belum bisa mendaftar. Jalankan <code>training/latih.py</code>{" "}
+          lalu jalankan ulang backend.
         </Pesan>
       )}
 
