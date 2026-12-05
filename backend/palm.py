@@ -12,6 +12,7 @@ import numpy as np
 
 UKURAN_ROI = 128  # ukuran ROI dalam piksel (128x128)
 LEBAR_TELAPAK_MIN = 40  # piksel; kalau lebih kecil, tangan terlalu jauh dari kamera
+BAGIAN_LUAR_MAKS = 0.01  # bagian kotak ROI yang boleh berasal dari luar foto (1%)
 
 # static_image_mode=True karena setiap permintaan berisi satu foto, bukan video.
 _hands = mp.solutions.hands.Hands(
@@ -48,7 +49,8 @@ def potong_roi(foto, titik):
       kotak      (x1, y1, x2, y2) kotak ROI pada foto_lurus
       garis      dua ujung garis pangkal jari pada foto_lurus
       sudut      berapa derajat foto diputar
-    Kembalikan None kalau tangan terlalu kecil atau kotaknya keluar dari foto.
+    Kembalikan None kalau tangan terlalu kecil, atau kotaknya (sesudah foto diputar)
+    keluar dari foto asli.
     """
     tinggi, lebar = foto.shape[:2]
     p5 = ke_piksel(titik, 5, lebar, tinggi)  # pangkal telunjuk
@@ -76,6 +78,13 @@ def potong_roi(foto, titik):
     x1, x2 = int(pusat[0] - s / 2), int(pusat[0] + s / 2)
     y1, y2 = int(min(y_a, y_b)), int(max(y_a, y_b))
     if x1 < 0 or y1 < 0 or x2 > lebar or y2 > tinggi:
+        return None
+
+    # Bagian foto yang diputar bisa jatuh di luar foto asli dan terisi hitam.
+    # Tolak kalau lebih dari 1% isi kotak berasal dari luar foto asli.
+    putih = np.full((tinggi, lebar), 255, np.uint8)
+    di_dalam_foto = cv2.warpAffine(putih, putar, (lebar, tinggi))[y1:y2, x1:x2]
+    if (di_dalam_foto < 128).mean() > BAGIAN_LUAR_MAKS:
         return None
 
     potongan = foto_lurus[y1:y2, x1:x2]

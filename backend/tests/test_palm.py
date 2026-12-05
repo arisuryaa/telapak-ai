@@ -40,3 +40,13 @@ def test_kotak_keluar_foto():
     # Tangan terlalu dekat ke kamera: kotak selebar telapak (400 piksel) tidak muat di foto.
     titik = titik_dari_piksel({0: (300, 420), 5: (500, 300), 17: (100, 312)})
     assert palm.potong_roi(FOTO_HITAM, titik) is None
+
+
+def test_kotak_sesudah_diputar_keluar_foto(monkeypatch):
+    # Tangan miring 45 derajat di dekat pojok kiri atas. Kotaknya masih di dalam foto yang
+    # sudah diputar, tetapi sebagian isinya berasal dari luar foto asli (area hitam).
+    titik = titik_dari_piksel({0: (100, 250), 5: (65, 25), 17: (135, 95)})
+    monkeypatch.setattr(palm, "BAGIAN_LUAR_MAKS", 1.0)  # aturan dimatikan: lolos
+    assert palm.potong_roi(FOTO_HITAM, titik) is not None
+    monkeypatch.setattr(palm, "BAGIAN_LUAR_MAKS", 0.01)  # aturan aktif: ditolak
+    assert palm.potong_roi(FOTO_HITAM, titik) is None
