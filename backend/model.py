@@ -6,6 +6,9 @@ aplikasi tidak memakai tebakan class-nya. Lapisan terakhir (penebak class) dilep
 lapisan sebelumnya dipakai sebagai embedding: daftar angka yang menggambarkan ciri telapak.
 Telapak yang sama menghasilkan embedding yang mirip, jadi orang baru bisa dikenali tanpa training
 ulang.
+
+Model "gabungan" memakai ResNet50 dan VGG16 bersamaan pada foto yang sama. Kedua embedding
+disambung dengan bobot sama, sehingga jarak kosinus gabungan = rata-rata jarak kedua model.
 """
 
 from pathlib import Path
@@ -19,11 +22,12 @@ FOLDER_MODEL = Path(__file__).resolve().parent.parent / "model"
 PERANGKAT = "cuda" if torch.cuda.is_available() else "cpu"
 
 # Model yang bisa dipilih di aplikasi, urut dari yang dipakai bawaan.
-SEMUA_MODEL = ["resnet50", "vgg16"]
+SEMUA_MODEL = ["gabungan", "resnet50", "vgg16"]
+GABUNGAN = ["resnet50", "vgg16"]  # model yang dipakai bersamaan oleh "gabungan"
 
 # Batas jarak bawaan tiap model. Dipilih di titik EER data validasi (training/uji_pencocokan.py,
 # hasil/pencocokan_<model>.json), lalu dinaikkan sedikit karena foto webcam.
-BATAS_BAWAAN = {"resnet50": 0.45, "vgg16": 0.35}
+BATAS_BAWAAN = {"resnet50": 0.45, "vgg16": 0.35, "gabungan": 0.42}
 
 # Sama dengan training: gambar dinormalisasi dengan rata-rata dan simpangan ImageNet.
 RATA_IMAGENET = torch.tensor([0.485, 0.456, 0.406]).view(3, 1, 1)
@@ -33,8 +37,12 @@ _dimuat = {}  # model yang sudah dimuat, supaya tiap model hanya dimuat sekali
 
 
 def model_tersedia():
-    """Nama model yang file hasil training-nya sudah ada, misalnya ["resnet50", "vgg16"]."""
-    return [nama for nama in SEMUA_MODEL if (FOLDER_MODEL / f"{nama}.pt").exists()]
+    """Nama model yang bisa dipakai, misalnya ["gabungan", "resnet50", "vgg16"].
+
+    resnet50 dan vgg16 tersedia kalau file hasil training-nya ada; gabungan kalau keduanya ada.
+    """
+    ada = [nama for nama in GABUNGAN if (FOLDER_MODEL / f"{nama}.pt").exists()]
+    return (["gabungan"] if ada == GABUNGAN else []) + ada
 
 
 def _muat_model(nama):
@@ -59,14 +67,22 @@ def _muat_model(nama):
 def muat_semua():
     """Muat semua model yang tersedia sekarang, supaya scan pertama tidak lambat."""
     for nama in model_tersedia():
-        _muat_model(nama)
+        if nama != "gabungan":
+            _muat_model(nama)
 
 
 def buat_embedding(roi, nama):
-    """roi: numpy array abu-abu 128x128 (dari palm.potong_roi). nama: "resnet50" atau "vgg16".
+    """roi: numpy array abu-abu 128x128 (dari palm.potong_roi).
+    nama: "resnet50", "vgg16", atau "gabungan".
 
     Kembalikan list angka (embedding) dengan panjang vektor 1.
     """
+    if nama == "gabungan":
+        # Tiap embedding panjangnya 1; dikali 1/akar(2) supaya sambungannya juga panjang 1.
+        # Akibatnya kosinus gabungan = (kosinus ResNet50 + kosinus VGG16) / 2.
+        bagian = [np.array(buat_embedding(roi, n)) / np.sqrt(len(GABUNGAN)) for n in GABUNGAN]
+        return np.concatenate(bagian).tolist()
+
     gambar = torch.from_numpy(roi).float().div(255)  # 0..255 -> 0..1
     gambar = gambar.expand(3, -1, -1)  # abu-abu -> 3 saluran warna, seperti saat training
     gambar = (gambar - RATA_IMAGENET) / SIMPANGAN_IMAGENET

@@ -1,0 +1,28 @@
+{
+  "model": "gabungan",
+  "batas_dari_validasi": 0.391,
+  "validasi": {
+    "eer": 0.0076,
+    "rank1": 0.9886,
+    "far_pada_batas": 0.0076,
+    "frr_pada_batas": 0.0076,
+    "jarak_asli_rata": 0.082,
+    "jarak_palsu_rata": 0.666,
+    "jarak_kiri_vs_kanan_rata": 0.684,
+    "kiri_vs_kanan_lolos_batas": 0.0,
+    "jumlah_pasangan_asli": 527,
+    "jumlah_pasangan_palsu": 55335
+  },
+  "uji": {
+    "eer": 0.0173,
+    "rank1": 0.9545,
+    "far_pada_batas": 0.0097,
+    "frr_pada_batas": 0.0228,
+    "jarak_asli_rata": 0.109,
+    "jarak_palsu_rata": 0.658,
+    "jarak_kiri_vs_kanan_rata": 0.683,
+    "kiri_vs_kanan_lolos_batas": 0.0,
+    "jumlah_pasangan_asli": 527,
+    "jumlah_pasangan_palsu": 55335
+  }
+}

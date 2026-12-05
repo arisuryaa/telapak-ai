@@ -11,7 +11,8 @@ info:
     2. **Scan**: kirim satu foto ke `POST /api/scan`. Server membandingkan embedding foto itu
        dengan semua tangan terdaftar dan menjawab siapa pemiliknya.
 
-    Embedding dibuat oleh model ResNet50 di `backend/model.py`. Selama file model belum ada,
+    Embedding dibuat oleh model di `backend/model.py`: ResNet50, VGG16, atau gabungan keduanya
+    (jarak gabungan = rata-rata jarak kedua model). Selama file model belum ada,
     `/api/sampel` dan `/api/scan` berhenti setelah tahap potong ROI.
     Scan hanya dibandingkan dengan tangan terdaftar yang sisinya sama (kanan dengan kanan).
 servers:
@@ -206,8 +207,8 @@ components:
           description: Model yang file hasil training-nya sudah ada. Yang pertama dipakai bawaan.
           items:
             type: string
-            enum: [resnet50, vgg16]
-          example: [resnet50, vgg16]
+            enum: [gabungan, resnet50, vgg16]
+          example: [gabungan, resnet50, vgg16]
         model_siap:
           type: boolean
           description: true kalau minimal satu model tersedia.
@@ -220,7 +221,7 @@ components:
           description: Batas kecocokan bawaan untuk tiap model yang tersedia.
           additionalProperties:
             type: number
-          example: { resnet50: 0.45, vgg16: 0.35 }
+          example: { gabungan: 0.42, resnet50: 0.45, vgg16: 0.35 }
         batas_min:
           type: number
           example: 0.05
@@ -238,7 +239,7 @@ components:
           example: data:image/jpeg;base64,/9j/4AAQSkZJRg...
         model:
           type: string
-          enum: [resnet50, vgg16]
+          enum: [gabungan, resnet50, vgg16]
           description: Model yang dipakai. Kosong = model pertama yang tersedia.
           example: resnet50
 
@@ -358,7 +359,7 @@ components:
           description: Isi untuk menambah tangan ke orang yang sudah ada.
         model:
           type: string
-          enum: [resnet50, vgg16]
+          enum: [gabungan, resnet50, vgg16]
           description: >
             Model yang membuat embedding. Satu tangan bisa didaftarkan sekali untuk tiap model.
             Kosong = model pertama yang tersedia.

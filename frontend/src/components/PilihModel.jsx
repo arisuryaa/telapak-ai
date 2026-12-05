@@ -1,7 +1,11 @@
 import { input } from "./ui.jsx";
 
 // Nama yang ditampilkan untuk setiap model dari backend.
-export const NAMA_MODEL = { resnet50: "ResNet50", vgg16: "VGG16" };
+export const NAMA_MODEL = {
+  gabungan: "Gabungan (ResNet50 + VGG16)",
+  resnet50: "ResNet50",
+  vgg16: "VGG16",
+};
 
 // Dropdown untuk memilih model yang dipakai (model yang ada di pengaturan.model_tersedia).
 export default function PilihModel({ daftar, nilai, onUbah, disabled = false }) {

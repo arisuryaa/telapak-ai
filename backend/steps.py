@@ -114,13 +114,19 @@ def susun_langkah(hasil, jarak=None, batas=None):
         )
 
     if hasil["embedding"] is not None:
+        penjelasan = (
+            "Model mengubah ROI abu-abu menjadi daftar angka (embedding) yang "
+            "menggambarkan ciri telapak."
+        )
+        if hasil["model"] == "gabungan":
+            penjelasan = (
+                "ResNet50 dan VGG16 memproses ROI yang sama. Kedua embedding (2048 + 4096 angka) "
+                "disambung dengan bobot sama, sehingga jarak gabungan = rata-rata jarak kedua model."
+            )
         langkah.append(
             {
                 "judul": "Model: embedding",
-                "penjelasan": (
-                    "Model mengubah ROI abu-abu menjadi daftar angka (embedding) yang "
-                    "menggambarkan ciri telapak."
-                ),
+                "penjelasan": penjelasan,
                 "gambar": [],
                 "angka": {
                     "model": hasil["model"],
