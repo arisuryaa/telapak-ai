@@ -7,9 +7,10 @@ A web app that registers a person's palm through a webcam and recognizes them wh
 1. **MediaPipe** finds the hand (21 points) and checks that the fingers are open and the palm faces the camera.
 2. The center of the palm is cut into a 128×128 grayscale image (the ROI).
 3. **Otsu** extracts the palm lines (shown on the result page).
-4. **ResNet50** turns the ROI into 2,048 numbers (an embedding).
+4. The chosen model, **ResNet50** or **VGG16**, turns the ROI into a list of numbers (an embedding).
 5. **Register** saves 8 embeddings per hand. **Scan** compares a new embedding with the saved hands of
-   the same side (right with right, left with left) using cosine distance. Photos are never stored.
+   the same model and side (right with right, left with left) using cosine distance. Photos are
+   never stored.
 
 ## Dataset and models
 
@@ -17,15 +18,16 @@ The models are trained on [11k Hands](https://sites.google.com/view/11khands) (A
 photos labeled with the person and the hand side. 106 people × 2 hands = **212 classes**, 3,469 palm
 images, split 70/15/15 by capture order.
 
-| Model               | Input           | Test accuracy | Training time | Size   |
-| ------------------- | --------------- | ------------- | ------------- | ------ |
-| **ResNet50** (used) | grayscale ROI   | **93.4%**     | 7.5 min       | 96 MB  |
-| ResNet50            | Otsu palm lines | 86.5%         | 7.0 min       | 96 MB  |
-| VGG16               | grayscale ROI   | 89.0%         | 25.4 min      | 540 MB |
+| Model    | Input           | Class accuracy (test) | Matching EER (test) | Training time | Size   |
+| -------- | --------------- | --------------------- | ------------------- | ------------- | ------ |
+| ResNet50 | grayscale ROI   | **93.4%**             | 4.4%                | 7.5 min       | 96 MB  |
+| VGG16    | grayscale ROI   | 89.0%                 | **2.5%**            | 25.4 min      | 540 MB |
+| ResNet50 | Otsu palm lines | 86.5%                 | –                   | 7.0 min       | 96 MB  |
 
-The app uses ResNet50 without its last (class) layer, so new people can register without retraining.
-Matching on the test set: EER 4.4%, threshold 0.42 picked on the validation set (the app uses 0.45 for
-webcam photos). Details are in [hasil/](hasil/).
+The app uses each model without its last (class) layer, so new people can register without
+retraining, and the model is chosen on the Register and Scan pages. The matching threshold is picked
+at the EER point of the validation set (ResNet50 0.42, VGG16 0.32) and raised a little for webcam
+photos (ResNet50 0.45, VGG16 0.35, set in `backend/model.py`). Details are in [hasil/](hasil/).
 
 ## Project structure
 
@@ -52,7 +54,8 @@ python -m venv .venv
 .venv\Scripts\python training\bagi_dataset.py        # split into data/split/{latih,validasi,uji}
 .venv\Scripts\python training\latih.py --model resnet50
 .venv\Scripts\python training\latih.py --model vgg16
-.venv\Scripts\python training\uji_pencocokan.py      # matching accuracy and threshold
+.venv\Scripts\python training\uji_pencocokan.py --model resnet50   # matching EER and threshold
+.venv\Scripts\python training\uji_pencocokan.py --model vgg16
 
 # Backend: http://127.0.0.1:5000
 cd backend
