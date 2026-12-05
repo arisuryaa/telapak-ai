@@ -117,9 +117,16 @@ def susun_langkah(hasil, jarak=None, batas=None):
         langkah.append(
             {
                 "judul": "Model: embedding",
-                "penjelasan": "Model mengubah ROI menjadi daftar angka (embedding).",
+                "penjelasan": (
+                    "Model mengubah ROI abu-abu menjadi daftar angka (embedding) yang "
+                    "menggambarkan ciri telapak."
+                ),
                 "gambar": [],
-                "angka": {"jumlah angka": len(hasil["embedding"])},
+                "angka": {
+                    "model": hasil["model"],
+                    "jumlah angka": len(hasil["embedding"]),
+                    "waktu model": f"{hasil['waktu_model_ms']} ms",
+                },
             }
         )
 

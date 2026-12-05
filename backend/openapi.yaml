@@ -201,20 +201,26 @@ components:
     Pengaturan:
       type: object
       properties:
-        model:
-          type: string
-          nullable: true
-          description: Nama model. null kalau model belum dibuat.
-          example: null
+        model_tersedia:
+          type: array
+          description: Model yang file hasil training-nya sudah ada. Yang pertama dipakai bawaan.
+          items:
+            type: string
+            enum: [resnet50, vgg16]
+          example: [resnet50, vgg16]
         model_siap:
           type: boolean
-          example: false
+          description: true kalau minimal satu model tersedia.
+          example: true
         jumlah_sampel:
           type: integer
           example: 8
         batas_bawaan:
-          type: number
-          example: 0.5
+          type: object
+          description: Batas kecocokan bawaan untuk tiap model yang tersedia.
+          additionalProperties:
+            type: number
+          example: { resnet50: 0.45, vgg16: 0.35 }
         batas_min:
           type: number
           example: 0.05
@@ -230,6 +236,11 @@ components:
           type: string
           description: Foto JPEG/PNG sebagai data URL base64 (tidak dicerminkan).
           example: data:image/jpeg;base64,/9j/4AAQSkZJRg...
+        model:
+          type: string
+          enum: [resnet50, vgg16]
+          description: Model yang dipakai. Kosong = model pertama yang tersedia.
+          example: resnet50
 
     Embedding:
       type: array
@@ -314,16 +325,23 @@ components:
         pesan:
           type: string
           example: Dikenali sebagai Ayu Lestari
+        model:
+          type: string
+          nullable: true
+          description: Model yang dipakai untuk scan ini.
+          example: resnet50
         terdekat:
           allOf:
             - $ref: "#/components/schemas/Jarak"
           nullable: true
         batas:
           type: number
-          example: 0.5
+          example: 0.45
         jarak:
           type: array
-          description: Jarak ke setiap tangan terdaftar, urut dari yang paling mirip.
+          description: >
+            Jarak ke setiap tangan terdaftar dengan model dan sisi tangan yang sama, urut dari yang
+            paling mirip.
           items:
             $ref: "#/components/schemas/Jarak"
         langkah:
@@ -338,6 +356,13 @@ components:
         orang_id:
           type: integer
           description: Isi untuk menambah tangan ke orang yang sudah ada.
+        model:
+          type: string
+          enum: [resnet50, vgg16]
+          description: >
+            Model yang membuat embedding. Satu tangan bisa didaftarkan sekali untuk tiap model.
+            Kosong = model pertama yang tersedia.
+          example: resnet50
         nama:
           type: string
           maxLength: 100

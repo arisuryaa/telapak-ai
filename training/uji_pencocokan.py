@@ -14,10 +14,12 @@ Dari situ dihitung:
 Batas dipilih di titik EER pada data VALIDASI, lalu dipakai apa adanya pada data UJI.
 
 Jalankan dari folder proyek:
-  .venv\\Scripts\\python training\\uji_pencocokan.py
+  .venv\\Scripts\\python training\\uji_pencocokan.py --model resnet50
+  .venv\\Scripts\\python training\\uji_pencocokan.py --model vgg16
 Hasil: hasil/pencocokan_<model>.json
 """
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -34,14 +36,13 @@ sys.path.insert(0, str(FOLDER_PROYEK / "backend"))
 import model  # noqa: E402
 
 
-def embedding_folder(kelompok, maks=None):
+def embedding_folder(kelompok, nama_model, maks=None):
     """{class: matriks embedding [n, D]} untuk semua class di data/split/<kelompok>."""
     hasil = {}
     for folder in sorted((FOLDER_SPLIT / kelompok).iterdir()):
         foto = sorted(folder.iterdir())[:maks]
-        hasil[folder.name] = np.array(
-            [model.buat_embedding(cv2.imread(str(f), cv2.IMREAD_GRAYSCALE)) for f in foto]
-        )
+        roi = [cv2.imread(str(f), cv2.IMREAD_GRAYSCALE) for f in foto]
+        hasil[folder.name] = np.array([model.buat_embedding(r, nama_model) for r in roi])
     return hasil
 
 
@@ -52,10 +53,10 @@ def jarak_ke_semua_tangan(scan, terdaftar):
     return jarak, nama
 
 
-def ukur(kelompok, terdaftar):
+def ukur(kelompok, terdaftar, nama_model):
     """Kumpulkan jarak asli, palsu, dan kiri-vs-kanan untuk foto scan di satu kelompok."""
     asli, palsu, sisi_lain, benar_rank1, total = [], [], [], 0, 0
-    for nama_class, scan in embedding_folder(kelompok).items():
+    for nama_class, scan in embedding_folder(kelompok, nama_model).items():
         id_orang, sisi = nama_class.rsplit("_", 1)
         # Seperti aplikasi: scan hanya dibandingkan dengan tangan yang sisinya sama.
         sisi_sama = {n: e for n, e in terdaftar.items() if n.endswith("_" + sisi)}
@@ -97,22 +98,25 @@ def ringkas(asli, palsu, sisi_lain, rank1, batas):
 
 
 def main():
-    print(f"Model: {model.NAMA_MODEL}. Menghitung embedding...")
-    terdaftar = embedding_folder("latih", maks=JUMLAH_DAFTAR)
+    parser = argparse.ArgumentParser(description="Ukur pencocokan embedding.")
+    parser.add_argument("--model", choices=model.SEMUA_MODEL, default="resnet50")
+    nama = parser.parse_args().model
+    print(f"Model: {nama}. Menghitung embedding...")
+    terdaftar = embedding_folder("latih", nama, maks=JUMLAH_DAFTAR)
 
-    asli_v, palsu_v, lain_v, rank1_v = ukur("validasi", terdaftar)
+    asli_v, palsu_v, lain_v, rank1_v = ukur("validasi", terdaftar, nama)
     eer_v, batas = eer(asli_v, palsu_v)
-    asli_u, palsu_u, lain_u, rank1_u = ukur("uji", terdaftar)
+    asli_u, palsu_u, lain_u, rank1_u = ukur("uji", terdaftar, nama)
     eer_u, _ = eer(asli_u, palsu_u)
 
     hasil = {
-        "model": model.NAMA_MODEL,
+        "model": nama,
         "batas_dari_validasi": round(batas, 3),
         "validasi": {"eer": round(eer_v, 4), **ringkas(asli_v, palsu_v, lain_v, rank1_v, batas)},
         "uji": {"eer": round(eer_u, 4), **ringkas(asli_u, palsu_u, lain_u, rank1_u, batas)},
     }
     FOLDER_HASIL.mkdir(exist_ok=True)
-    with open(FOLDER_HASIL / f"pencocokan_{model.NAMA_MODEL}.json", "w") as f:
+    with open(FOLDER_HASIL / f"pencocokan_{nama}.json", "w") as f:
         json.dump(hasil, f, indent=2)
     print(json.dumps(hasil, indent=2))
 

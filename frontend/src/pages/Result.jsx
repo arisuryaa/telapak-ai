@@ -1,5 +1,6 @@
 import { Link, Navigate, useLocation } from "react-router";
 import DistanceChart from "../components/DistanceChart.jsx";
+import { NAMA_MODEL } from "../components/PilihModel.jsx";
 import { IkonCentang, IkonSilang, Kartu, tombol } from "../components/ui.jsx";
 
 const WARNA_STATUS = {
@@ -67,6 +68,7 @@ function KotakHasil({ hasil }) {
   else if (terdekat) {
     keterangan = `Paling mirip: ${terdekat.nama} (tangan ${terdekat.sisi}), jarak ${terdekat.jarak.toFixed(3)}`;
   }
+  if (hasil.model) keterangan = `Model ${NAMA_MODEL[hasil.model] ?? hasil.model} · ${keterangan}`;
 
   return (
     <Kartu className="overflow-hidden">

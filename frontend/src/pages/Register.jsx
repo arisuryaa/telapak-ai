@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import PalmCamera from "../components/PalmCamera.jsx";
+import PilihModel, { NAMA_MODEL } from "../components/PilihModel.jsx";
 import ProcessingPanel from "../components/ProcessingPanel.jsx";
 import {
   IkonCentang,
@@ -92,11 +93,15 @@ export default function Register() {
   const [galat, setGalat] = useState(null);
   const [menyimpan, setMenyimpan] = useState(false);
   const [tersimpan, setTersimpan] = useState(null);
+  const [model, setModel] = useState(null);
   const sampel = useRef([]); // embedding dari setiap foto yang diterima
 
   useEffect(() => {
     ambilPengaturan()
-      .then(setPengaturan)
+      .then((p) => {
+        setPengaturan(p);
+        setModel(p.model_tersedia[0] ?? null);
+      })
       .catch((err) => setGalat(err.message));
     daftarOrang()
       .then(setDaftar)
@@ -104,7 +109,10 @@ export default function Register() {
   }, []);
 
   const orangLama = daftar.find((o) => String(o.id) === pilihan);
-  const tanganTerdaftar = orangLama ? orangLama.tangan.map((t) => t.sisi) : [];
+  // Tangan yang sudah terdaftar untuk model yang dipilih (tiap model didaftarkan terpisah).
+  const tanganTerdaftar = orangLama
+    ? orangLama.tangan.filter((t) => t.model === model).map((t) => t.sisi)
+    : [];
   const sudahTerdaftar = tanganTerdaftar.includes(form.sisi);
   const modelBelumAda = pengaturan && !pengaturan.model_siap;
 
@@ -139,7 +147,7 @@ export default function Register() {
   // Dipanggil kamera setiap kali satu foto diambil.
   async function onAmbil(foto) {
     try {
-      const hasil = await kirimSampel(foto);
+      const hasil = await kirimSampel(foto, model);
       if (!hasil.valid) return setDitolak(hasil.pesan);
       if (hasil.sisi !== form.sisi)
         return setDitolak(`Itu tangan ${hasil.sisi}. Tunjukkan tangan ${form.sisi}.`);
@@ -163,6 +171,7 @@ export default function Register() {
         sisi: form.sisi,
         persetujuan: true,
         ganti: form.ganti,
+        model,
         embedding: sampel.current,
       });
       setTersimpan(hasil.orang);
@@ -183,7 +192,8 @@ export default function Register() {
         <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-ink">Telapak terdaftar</h1>
         <p className="mt-2 text-muted">
           Tangan {form.sisi} milik <b className="text-ink">{tersimpan.nama}</b> tersimpan dengan{" "}
-          {JUMLAH_SAMPEL} sampel. Sekarang coba scan untuk memastikan sistem mengenalimu.
+          {JUMLAH_SAMPEL} sampel untuk model <b className="text-ink">{NAMA_MODEL[model]}</b>.
+          Sekarang coba scan dengan model yang sama untuk memastikan sistem mengenalimu.
         </p>
         <Link to="/" className={`${tombol.utama} mt-7`}>
           Coba scan sekarang
@@ -198,7 +208,7 @@ export default function Register() {
       <div className="space-y-6">
         <JudulHalaman
           judul={`Tunjukkan telapak tangan ${form.sisi}`}
-          keterangan={`Untuk ${nama}. Tahan tangan diam di depan kamera sampai ${JUMLAH_SAMPEL} sampel terkumpul.`}
+          keterangan={`Untuk ${nama}, model ${NAMA_MODEL[model]}. Tahan tangan diam di depan kamera sampai ${JUMLAH_SAMPEL} sampel terkumpul.`}
         >
           <button
             type="button"
@@ -260,6 +270,15 @@ export default function Register() {
 
       <Kartu className="max-w-2xl p-6 sm:p-8">
         <form onSubmit={mulai} className="space-y-6" noValidate>
+          <PilihModel
+            daftar={pengaturan?.model_tersedia ?? []}
+            nilai={model}
+            onUbah={(nama) => {
+              setModel(nama);
+              ubah("ganti", false);
+            }}
+          />
+
           <label className="block space-y-2 text-sm">
             <span className="font-semibold text-ink">Siapa yang didaftarkan?</span>
             <select
@@ -340,8 +359,8 @@ export default function Register() {
                 className="mt-0.5 h-4 w-4 accent-brand"
               />
               <span>
-                <b>Ganti data lama.</b> Tangan {form.sisi} orang ini sudah terdaftar dan datanya
-                akan diganti.
+                <b>Ganti data lama.</b> Tangan {form.sisi} orang ini sudah terdaftar dengan model{" "}
+                {NAMA_MODEL[model]} dan datanya akan diganti.
               </span>
             </label>
           )}
