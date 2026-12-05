@@ -60,6 +60,7 @@ python -m venv .venv
 .venv\Scripts\python training\latih.py --model vgg16
 .venv\Scripts\python training\uji_pencocokan.py --model resnet50   # matching EER and threshold
 .venv\Scripts\python training\uji_pencocokan.py --model vgg16
+.venv\Scripts\python training\uji_pencocokan.py --model gabungan
 
 # Backend: http://127.0.0.1:5000
 cd backend
