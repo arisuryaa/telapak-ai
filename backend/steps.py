@@ -5,6 +5,8 @@ import base64
 import cv2
 import mediapipe as mp
 
+import palm
+
 HIJAU = (0, 200, 0)  # warna BGR
 MERAH = (0, 0, 255)
 KUNING = (0, 190, 255)
@@ -93,6 +95,21 @@ def susun_langkah(hasil, jarak=None, batas=None):
                     {"label": "Abu-abu 128×128", "src": ke_data_url(roi["roi"], ".png")},
                 ],
                 "angka": {"ukuran ROI": "128×128"},
+            }
+        )
+        garis = palm.garis_telapak(roi["roi"])
+        langkah.append(
+            {
+                "judul": "Garis telapak (Otsu)",
+                "penjelasan": (
+                    "Garis gelap yang tipis ditonjolkan dengan CLAHE dan black-hat, lalu Otsu "
+                    "memilih batas otomatis untuk memisahkan garis dari kulit. Bintik kecil dibuang."
+                ),
+                "gambar": [
+                    {"label": "Abu-abu", "src": ke_data_url(roi["roi"], ".png")},
+                    {"label": "Garis telapak", "src": ke_data_url(garis, ".png")},
+                ],
+                "angka": {"piksel garis": f"{100 * float((garis == 0).mean()):.1f}%"},
             }
         )
 

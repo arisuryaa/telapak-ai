@@ -4,23 +4,31 @@ Setiap folder di data/split/latih adalah satu class (orang + sisi tangan). Model
 class dari sebuah ROI telapak. Kedua model sudah pernah dilatih dengan ImageNet (1,2 juta foto
 umum), lalu dilatih ulang (fine-tuning) dengan foto telapak.
 
+Ada dua jenis masukan:
+  --input abu   : ROI abu-abu apa adanya (bawaan)
+  --input otsu  : garis telapak hitam-putih hasil Otsu (lihat palm.garis_telapak)
+
 Jalankan dari folder proyek:
   .venv\\Scripts\\python training\\latih.py --model resnet50
   .venv\\Scripts\\python training\\latih.py --model vgg16
+  .venv\\Scripts\\python training\\latih.py --model resnet50 --input otsu
 
-Hasil:
-  model/<model>.pt              bobot model terbaik (menurut akurasi validasi)
-  hasil/<model>_riwayat.csv     loss dan akurasi setiap epoch
-  hasil/<model>_hasil.json      akurasi uji, waktu training, ukuran model
+Hasil (<nama> = nama model, ditambah "_otsu" kalau --input otsu):
+  model/<nama>.pt              bobot model terbaik (menurut akurasi validasi)
+  hasil/<nama>_riwayat.csv     loss dan akurasi setiap epoch
+  hasil/<nama>_hasil.json      akurasi uji, waktu training, ukuran model
 """
 
 import argparse
 import csv
 import json
+import sys
 import time
 from pathlib import Path
 
+import numpy as np
 import torch
+from PIL import Image
 from torch import nn
 from torch.utils.data import DataLoader
 from torchvision import datasets, models, transforms
@@ -30,24 +38,35 @@ FOLDER_SPLIT = FOLDER_PROYEK / "data" / "split"
 FOLDER_MODEL = FOLDER_PROYEK / "model"
 FOLDER_HASIL = FOLDER_PROYEK / "hasil"
 
+sys.path.insert(0, str(FOLDER_PROYEK / "backend"))  # supaya bisa memakai kode backend
+import palm  # noqa: E402
+
 # Model ImageNet dilatih dengan gambar yang dinormalisasi memakai rata-rata dan simpangan ini.
 RATA_IMAGENET = [0.485, 0.456, 0.406]
 SIMPANGAN_IMAGENET = [0.229, 0.224, 0.225]
 
-# Gambar latih diubah sedikit secara acak (augmentasi) supaya model tidak menghafal foto.
-TRANSFORM_LATIH = transforms.Compose(
-    [
-        transforms.RandomRotation(10),
-        transforms.RandomResizedCrop(128, scale=(0.85, 1.0), ratio=(0.95, 1.05)),
-        transforms.ColorJitter(brightness=0.3, contrast=0.3),
-        transforms.ToTensor(),
-        transforms.Normalize(RATA_IMAGENET, SIMPANGAN_IMAGENET),
-    ]
-)
-# Gambar validasi dan uji tidak diubah.
-TRANSFORM_UJI = transforms.Compose(
-    [transforms.ToTensor(), transforms.Normalize(RATA_IMAGENET, SIMPANGAN_IMAGENET)]
-)
+
+def ke_garis_otsu(gambar):
+    """Gambar ROI -> gambar garis telapak hitam-putih (fungsi yang sama dengan aplikasi)."""
+    abu = np.array(gambar.convert("L"))
+    return Image.fromarray(palm.garis_telapak(abu)).convert("RGB")
+
+
+def buat_transform(jenis_input, untuk_latih):
+    """Langkah-langkah yang dijalankan pada setiap gambar sebelum masuk ke model."""
+    langkah = []
+    if jenis_input == "otsu":
+        langkah.append(transforms.Lambda(ke_garis_otsu))
+    if untuk_latih:
+        # Augmentasi: gambar latih diubah sedikit secara acak supaya model tidak menghafal foto.
+        latar = 255 if jenis_input == "otsu" else 0  # warna pojok yang kosong setelah diputar
+        langkah += [
+            transforms.RandomRotation(10, fill=latar),
+            transforms.RandomResizedCrop(128, scale=(0.85, 1.0), ratio=(0.95, 1.05)),
+            transforms.ColorJitter(brightness=0.3, contrast=0.3),
+        ]
+    langkah += [transforms.ToTensor(), transforms.Normalize(RATA_IMAGENET, SIMPANGAN_IMAGENET)]
+    return transforms.Compose(langkah)
 
 
 def buat_model(nama, jumlah_class):
@@ -86,20 +105,24 @@ def main():
     parser.add_argument("--epoch", type=int, default=15)
     parser.add_argument("--batch", type=int, default=32)
     parser.add_argument("--lr", type=float, default=1e-4, help="learning rate")
+    parser.add_argument("--input", choices=["abu", "otsu"], default="abu")
     args = parser.parse_args()
 
     torch.manual_seed(42)  # supaya hasilnya bisa diulang
     perangkat = "cuda" if torch.cuda.is_available() else "cpu"
+    nama = args.model if args.input == "abu" else f"{args.model}_otsu"
 
     # 1. Data: setiap folder = satu class. ImageFolder membaca nama folder sebagai label.
-    data_latih = datasets.ImageFolder(FOLDER_SPLIT / "latih", TRANSFORM_LATIH)
-    data_validasi = datasets.ImageFolder(FOLDER_SPLIT / "validasi", TRANSFORM_UJI)
-    data_uji = datasets.ImageFolder(FOLDER_SPLIT / "uji", TRANSFORM_UJI)
+    transform_latih = buat_transform(args.input, untuk_latih=True)
+    transform_uji = buat_transform(args.input, untuk_latih=False)
+    data_latih = datasets.ImageFolder(FOLDER_SPLIT / "latih", transform_latih)
+    data_validasi = datasets.ImageFolder(FOLDER_SPLIT / "validasi", transform_uji)
+    data_uji = datasets.ImageFolder(FOLDER_SPLIT / "uji", transform_uji)
     latih = DataLoader(data_latih, batch_size=args.batch, shuffle=True)
     validasi = DataLoader(data_validasi, batch_size=args.batch)
     uji = DataLoader(data_uji, batch_size=args.batch)
     jumlah_class = len(data_latih.classes)
-    print(f"{args.model} di {perangkat}: {jumlah_class} class, {len(data_latih)} foto latih")
+    print(f"{nama} di {perangkat}: {jumlah_class} class, {len(data_latih)} foto latih")
 
     # 2. Model, fungsi loss (seberapa salah), dan optimizer (cara memperbaiki bobot).
     model = buat_model(args.model, jumlah_class).to(perangkat)
@@ -108,7 +131,7 @@ def main():
 
     FOLDER_MODEL.mkdir(exist_ok=True)
     FOLDER_HASIL.mkdir(exist_ok=True)
-    file_model = FOLDER_MODEL / f"{args.model}.pt"
+    file_model = FOLDER_MODEL / f"{nama}.pt"
     riwayat = []
     terbaik = -1.0
     mulai = time.time()
@@ -138,7 +161,13 @@ def main():
         disimpan = akurasi_validasi > terbaik
         if disimpan:  # simpan epoch dengan akurasi validasi terbaik
             terbaik = akurasi_validasi
-            torch.save({"bobot": model.state_dict(), "class": data_latih.classes}, file_model)
+            simpan = {
+                "bobot": model.state_dict(),
+                "class": data_latih.classes,
+                "model": args.model,
+                "input": args.input,
+            }
+            torch.save(simpan, file_model)
         print(
             f"epoch {epoch:2d}  loss {baris['loss']:.3f}  latih {100 * akurasi_latih:5.1f}%  "
             f"validasi {100 * akurasi_validasi:5.1f}%" + ("  <- disimpan" if disimpan else "")
@@ -151,6 +180,7 @@ def main():
     akurasi_uji = hitung_akurasi(model, uji, perangkat)
     hasil = {
         "model": args.model,
+        "input": args.input,
         "jumlah_class": jumlah_class,
         "akurasi_validasi_terbaik": round(terbaik, 4),
         "akurasi_uji": round(akurasi_uji, 4),
@@ -160,11 +190,11 @@ def main():
     }
     print(f"\nAkurasi uji: {100 * akurasi_uji:.1f}%  (waktu latih {waktu_latih / 60:.1f} menit)")
 
-    with open(FOLDER_HASIL / f"{args.model}_riwayat.csv", "w", newline="") as f:
+    with open(FOLDER_HASIL / f"{nama}_riwayat.csv", "w", newline="") as f:
         penulis = csv.DictWriter(f, fieldnames=list(riwayat[0]))
         penulis.writeheader()
         penulis.writerows(riwayat)
-    with open(FOLDER_HASIL / f"{args.model}_hasil.json", "w") as f:
+    with open(FOLDER_HASIL / f"{nama}_hasil.json", "w") as f:
         json.dump(hasil, f, indent=2)
 
 

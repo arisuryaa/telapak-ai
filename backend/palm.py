@@ -109,3 +109,30 @@ _CLAHE = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(4, 4))
 def pertegas_kontras(roi):
     """Pertegas garis telapak dengan CLAHE (ekualisasi histogram per kotak kecil)."""
     return _CLAHE.apply(roi)
+
+
+_KUAS_BLACKHAT = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
+LUAS_GARIS_MIN = 40  # piksel; bintik yang lebih kecil dianggap noise, bukan garis
+
+
+def garis_telapak(roi):
+    """Ambil garis-garis telapak sebagai gambar hitam-putih (garis hitam di latar putih).
+
+    Otsu langsung pada ROI hanya memisahkan bagian terang dan gelap (bayangan), bukan garis.
+    Jadi garisnya ditonjolkan dulu:
+      1. CLAHE      : pertegas kontras
+      2. black-hat  : ambil hanya bagian gelap yang tipis (garis), buang perubahan terang/gelap
+                      yang lebar (bayangan)
+      3. Otsu       : pilih batas otomatis untuk memisahkan garis dari kulit
+      4. buang bintik kecil (< LUAS_GARIS_MIN piksel) karena garis telapak panjang
+    """
+    halus = cv2.GaussianBlur(pertegas_kontras(roi), (3, 3), 0)
+    blackhat = cv2.morphologyEx(halus, cv2.MORPH_BLACKHAT, _KUAS_BLACKHAT)
+    _, biner = cv2.threshold(blackhat, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+
+    jumlah, label, info, _ = cv2.connectedComponentsWithStats(biner, connectivity=8)
+    garis = np.zeros_like(biner)
+    for i in range(1, jumlah):  # 0 adalah latar
+        if info[i, cv2.CC_STAT_AREA] >= LUAS_GARIS_MIN:
+            garis[label == i] = 255
+    return 255 - garis  # garis hitam di latar putih

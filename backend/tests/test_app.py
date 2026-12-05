@@ -36,7 +36,13 @@ def test_tanpa_model_berhenti_setelah_roi(client):
     r = client.post("/api/scan", json={"foto": FOTO}).get_json()
     assert r["status"] == "gagal" and r["pesan"].startswith("Model belum dibuat")
     judul = [l["judul"] for l in r["langkah"]]
-    assert judul == ["Foto dari kamera", "Deteksi tangan", "Telapak diluruskan", "ROI abu-abu"]
+    assert judul == [
+        "Foto dari kamera",
+        "Deteksi tangan",
+        "Telapak diluruskan",
+        "ROI abu-abu",
+        "Garis telapak (Otsu)",
+    ]
 
     s = client.post("/api/sampel", json={"foto": FOTO}).get_json()
     assert s["valid"] is False and s["sisi"] == "kanan"
@@ -50,7 +56,7 @@ def test_daftar_lalu_dikenali(client, model_palsu):
     r = client.post("/api/scan", json={"foto": FOTO, "batas": 0.4}).get_json()
     assert r["status"] == "dikenali" and r["pesan"] == "Dikenali sebagai dewa"
     assert r["terdekat"]["jarak"] == pytest.approx(0.0, abs=1e-6)
-    assert r["langkah"][-1]["judul"] == "Pencocokan" and r["langkah"][-1]["no"] == 6
+    assert r["langkah"][-1]["judul"] == "Pencocokan" and r["langkah"][-1]["no"] == 7
 
 
 def test_scan_tanpa_data_terdaftar(client, model_palsu):
