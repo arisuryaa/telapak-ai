@@ -1,3 +1,0 @@
-# Pengaturan Black (perapi format kode Python). Jalankan dari folder backend: python -m black .
-[tool.black]
-line-length = 100

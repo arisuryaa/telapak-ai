@@ -117,7 +117,9 @@ def main():
     print("Gagal:", dict(gagal))
     if cocok + tidak_cocok:
         persen = 100 * cocok / (cocok + tidak_cocok)
-        print(f"Label kanan/kiri CSV cocok dengan MediaPipe: {cocok}/{cocok + tidak_cocok} ({persen:.1f}%)")
+        print(
+            f"Label kanan/kiri CSV cocok dengan MediaPipe: {cocok}/{cocok + tidak_cocok} ({persen:.1f}%)"
+        )
     print(f"Jumlah class (folder): {len(per_class)}")
     for minimal in (5, 8, 10):
         jumlah = sum(1 for n in per_class.values() if n >= minimal)

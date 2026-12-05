@@ -1,0 +1,3 @@
+# Pengaturan Black (perapi format kode Python) untuk backend/ dan training/.
+[tool.black]
+line-length = 100

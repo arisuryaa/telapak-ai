@@ -6,4 +6,4 @@ pymysql
 cryptography
 python-dotenv
 pytest
-black  # perapi kode Python. Kalau Windows memblokir DLL-nya: python -m pip install --no-binary black black
+black==24.10.0  # perapi kode Python. Versi 25+ butuh DLL pytokens yang diblokir Windows; pasang: python -m pip install --no-binary black black==24.10.0
