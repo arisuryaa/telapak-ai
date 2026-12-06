@@ -454,56 +454,9 @@ cd frontend
 npm run format
 ```
 
-Tes model sungguhan (`backend/tests/test_model.py`) otomatis dilewati kalau file model belum ada.
-
----
-
-## 11. Masalah yang sering muncul
-
-| Gejala                                                          | Penyebab dan solusi                                                                                                                                                                                                       |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Backend berhenti dengan pesan **"MySQL tidak bisa dihubungi"**  | MySQL belum menyala. Buka Laragon, klik **Start All**, lalu jalankan backend lagi.                                                                                                                                        |
-| Aplikasi menampilkan **"File model belum ada"**                 | Folder `model/` kosong. Ikuti [7.2](#72-mendapatkan-file-model).                                                                                                                                                          |
-| Error **"An Application Control policy has blocked this file"** | Windows (Smart App Control) memblokir file DLL sebuah paket Python. Sering hilang kalau perintahnya diulang. Untuk Black, pasang versi tanpa DLL: `.venv\Scripts\python -m pip install --no-binary black black==24.10.0`. |
-| Kamera tidak muncul                                             | Izinkan akses kamera di browser (ikon gembok di address bar), tutup aplikasi lain yang memakai kamera, lalu muat ulang halaman. Buka lewat `http://localhost:5173`, bukan alamat IP.                                      |
-| **"Detektor tangan gagal dimuat"** di halaman kamera            | File MediaPipe belum terunduh saat `npm install`. Jalankan `npm run prepare-mediapipe` di folder `frontend` dengan internet menyala.                                                                                      |
-| Scan sering **"Tidak dikenal"** padahal orangnya benar          | Geser slider batas sedikit ke kanan, atau daftar ulang di tempat dan pencahayaan yang sama dengan saat scan.                                                                                                              |
-| Training sangat lambat                                          | PyTorch tidak memakai GPU. Cek dengan `.venv\Scripts\python -c "import torch; print(torch.cuda.is_available())"`. Kalau `False`, ulangi langkah 3 di [7.1](#71-persiapan-sekali-saja).                                    |
-
----
-
-## 12. Keterbatasan
-
-- Foto 11k Hands diambil dalam **satu sesi** dengan kamera dan latar putih yang sama, jadi akurasi di
-  dunia nyata (webcam, hari berbeda, cahaya berbeda) bisa lebih rendah daripada angka di atas.
-- Pengujian webcam baru dilakukan pada tangan **satu orang**.
-- Belum ada **anti-pemalsuan**: foto telapak yang ditunjukkan dari layar HP bisa saja lolos.
-- Ini **prototipe tugas akhir**, belum layak dipakai sebagai pengaman sungguhan.
-
----
-
-## 13. Istilah
-
-| Istilah                      | Arti singkat                                                                                      |
-| ---------------------------- | ------------------------------------------------------------------------------------------------- |
-| **Model**                    | "Fungsi" berisi jutaan angka (bobot) yang disetel lewat training: foto masuk, jawaban keluar.     |
-| **CNN**                      | Jenis model untuk gambar; memakai filter kecil yang digeser ke seluruh gambar untuk mencari pola. |
-| **ResNet50 / VGG16**         | Dua jenis CNN terkenal. ResNet50: 50 lapisan dengan jalan pintas. VGG16: 16 lapisan bertumpuk.    |
-| **Pretrained / fine-tuning** | Model yang sudah belajar dari ImageNet, lalu dilatih ulang dengan foto telapak.                   |
-| **Class**                    | Kategori jawaban. Di sini: satu orang dengan satu sisi tangan (212 class).                        |
-| **Label**                    | Jawaban benar untuk satu foto. Di sini: nama folder tempat foto itu berada.                       |
-| **Epoch**                    | Satu putaran belajar atas seluruh data latih.                                                     |
-| **Loss**                     | Angka yang menunjukkan seberapa salah model. Harus turun selama training.                         |
-| **ROI**                      | _Region of Interest_: potongan bagian tengah telapak.                                             |
-| **Embedding**                | Daftar angka yang menggambarkan ciri telapak; yang disimpan dan dibandingkan.                     |
-| **Jarak kosinus**            | Seberapa berbeda dua embedding. 0 = sama persis.                                                  |
-| **Batas**                    | Jarak maksimal supaya dianggap orang yang sama.                                                   |
-| **FAR / FRR**                | Persentase orang lain yang salah diterima / pemilik yang salah ditolak.                           |
-| **EER**                      | Tingkat kesalahan saat FAR = FRR. Satu angka untuk membandingkan sistem; makin kecil makin baik.  |
-| **Rank-1**                   | Persentase scan yang tangan terdekatnya memang tangan yang benar.                                 |
-| **Otsu**                     | Cara otomatis memilih batas kecerahan untuk mengubah gambar menjadi hitam-putih.                  |
-
----
+Tes backend memakai SQLite di memori dan pengenal tiruan, jadi tidak membutuhkan MySQL maupun file model.
+- He, K., Zhang, X., Ren, S., & Sun, J. (2016). Deep residual learning for image recognition. *CVPR*. (ResNet)
+- Deng, J., Guo, J., Xue, N., & Zafeiriou, S. (2019). ArcFace: Additive angular margin loss for deep face recognition. *CVPR*. (ArcFace)
 
 ## 14. Rujukan
 
