@@ -5,6 +5,8 @@ import base64
 import cv2
 import mediapipe as mp
 
+import palm
+
 HIJAU = (0, 200, 0)  # warna BGR
 MERAH = (0, 0, 255)
 KUNING = (0, 190, 255)
@@ -62,7 +64,10 @@ def susun_langkah(hasil, jarak=None, batas=None):
                 "judul": "Deteksi tangan",
                 "penjelasan": "MediaPipe menemukan 21 titik pada tangan. Garis hijau adalah kerangka tangan.",
                 "gambar": [
-                    {"label": "21 titik", "src": ke_data_url(gambar_titik_tangan(foto, hasil["titik"]))}
+                    {
+                        "label": "21 titik",
+                        "src": ke_data_url(gambar_titik_tangan(foto, hasil["titik"])),
+                    }
                 ],
                 "angka": {"jumlah titik": 21, "sisi": hasil["sisi"]},
             }
@@ -92,14 +97,42 @@ def susun_langkah(hasil, jarak=None, batas=None):
                 "angka": {"ukuran ROI": "128×128"},
             }
         )
+        garis = palm.garis_telapak(roi["roi"])
+        langkah.append(
+            {
+                "judul": "Garis telapak (Otsu)",
+                "penjelasan": (
+                    "Garis gelap yang tipis ditonjolkan dengan CLAHE dan black-hat, lalu Otsu "
+                    "memilih batas otomatis untuk memisahkan garis dari kulit. Bintik kecil dibuang."
+                ),
+                "gambar": [
+                    {"label": "Abu-abu", "src": ke_data_url(roi["roi"], ".png")},
+                    {"label": "Garis telapak", "src": ke_data_url(garis, ".png")},
+                ],
+                "angka": {"piksel garis": f"{100 * float((garis == 0).mean()):.1f}%"},
+            }
+        )
 
     if hasil["embedding"] is not None:
+        penjelasan = (
+            "Model mengubah ROI abu-abu menjadi daftar angka (embedding) yang "
+            "menggambarkan ciri telapak."
+        )
+        if hasil["model"] == "gabungan":
+            penjelasan = (
+                "ResNet50 dan VGG16 memproses ROI yang sama. Kedua embedding (2048 + 4096 angka) "
+                "disambung dengan bobot sama, sehingga jarak gabungan = rata-rata jarak kedua model."
+            )
         langkah.append(
             {
                 "judul": "Model: embedding",
-                "penjelasan": "Model mengubah ROI menjadi daftar angka (embedding).",
+                "penjelasan": penjelasan,
                 "gambar": [],
-                "angka": {"jumlah angka": len(hasil["embedding"])},
+                "angka": {
+                    "model": hasil["model"],
+                    "jumlah angka": len(hasil["embedding"]),
+                    "waktu model": f"{hasil['waktu_model_ms']} ms",
+                },
             }
         )
 

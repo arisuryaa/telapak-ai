@@ -19,8 +19,8 @@ async function kirim(alamat, opsi = {}) {
 const kirimJson = (alamat, isi) => kirim(alamat, { method: "POST", body: JSON.stringify(isi) });
 
 export const ambilPengaturan = () => kirim("/api/pengaturan");
-export const scan = (foto, batas) => kirimJson("/api/scan", { foto, batas });
-export const kirimSampel = (foto) => kirimJson("/api/sampel", { foto });
+export const scan = (foto, batas, model) => kirimJson("/api/scan", { foto, batas, model });
+export const kirimSampel = (foto, model) => kirimJson("/api/sampel", { foto, model });
 export const simpanOrang = (data) => kirimJson("/api/orang", data);
 export const daftarOrang = () => kirim("/api/orang");
 export const ambilOrang = (id) => kirim(`/api/orang/${id}`);

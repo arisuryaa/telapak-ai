@@ -24,12 +24,17 @@ def test_simpan_lalu_baca(s):
     assert db.semua_tangan(s, "model-b") == []
 
 
-def test_simpan_lagi_mengganti_data_lama(s):
+def test_satu_tangan_per_model(s):
     orang = db.tambah_orang(s, "dewa", 21, "mahasiswa")
     db.simpan_tangan(s, orang.id, "kanan", EMBEDDING, "model-a")
-    db.simpan_tangan(s, orang.id, "kanan", [[1.0]] * 8, "model-b")
+    db.simpan_tangan(s, orang.id, "kanan", EMBEDDING, "model-b")  # model lain: data baru
+    db.simpan_tangan(s, orang.id, "kanan", [[1.0]] * 8, "model-a")  # model sama: diganti
     s.commit()
-    assert db.ambil_orang(s, orang.id)["tangan"] == [{"sisi": "kanan", "model": "model-b"}]
+    assert db.ambil_orang(s, orang.id)["tangan"] == [
+        {"sisi": "kanan", "model": "model-a"},
+        {"sisi": "kanan", "model": "model-b"},
+    ]
+    assert db.semua_tangan(s, "model-a")[0]["embedding"] == [[1.0]] * 8
 
 
 def test_hapus(s):

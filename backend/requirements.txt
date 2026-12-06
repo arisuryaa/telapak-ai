@@ -6,3 +6,8 @@ pymysql
 cryptography
 python-dotenv
 pytest
+# Model (training dan backend). Pasang versi CUDA lebih dulu supaya GPU terpakai:
+#   python -m pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cu121
+torch==2.5.1
+torchvision==0.20.1
+black==24.10.0  # perapi kode Python. Versi 25+ butuh DLL pytokens yang diblokir Windows; pasang: python -m pip install --no-binary black black==24.10.0

@@ -45,7 +45,7 @@ def tangan(monkeypatch):
     return pilihan
 
 
-def embedding_palsu(roi):
+def embedding_palsu(roi, nama):
     """Model palsu: ROI diperkecil menjadi 8x16 = 128 angka."""
     kecil = cv2.resize(roi, (16, 8), interpolation=cv2.INTER_AREA).astype(float).ravel()
     return list(kecil - kecil.mean())
@@ -53,5 +53,8 @@ def embedding_palsu(roi):
 
 @pytest.fixture
 def model_palsu(monkeypatch):
-    monkeypatch.setattr(model, "NAMA_MODEL", "palsu")
+    """Dua model palsu ("palsu" dan "palsu2") menggantikan ResNet50 dan VGG16."""
+    monkeypatch.setattr(model, "model_tersedia", lambda: ["palsu", "palsu2"])
+    monkeypatch.setitem(model.BATAS_BAWAAN, "palsu", 0.45)
+    monkeypatch.setitem(model.BATAS_BAWAAN, "palsu2", 0.35)
     monkeypatch.setattr(model, "buat_embedding", embedding_palsu)

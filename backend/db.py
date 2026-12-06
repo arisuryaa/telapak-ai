@@ -78,18 +78,22 @@ def tambah_orang(s, nama, umur, status):
     return orang
 
 
-def cari_tangan(s, orang_id, sisi):
-    return s.scalar(select(Tangan).where(Tangan.orang_id == orang_id, Tangan.sisi == sisi))
+def cari_tangan(s, orang_id, sisi, model):
+    """Tangan seseorang untuk satu sisi dan satu model (satu orang bisa terdaftar di tiap model)."""
+    return s.scalar(
+        select(Tangan).where(
+            Tangan.orang_id == orang_id, Tangan.sisi == sisi, Tangan.model == model
+        )
+    )
 
 
 def simpan_tangan(s, orang_id, sisi, embedding, model):
-    """Simpan embedding satu tangan. Kalau tangan itu sudah ada, datanya diganti."""
-    tangan = cari_tangan(s, orang_id, sisi)
+    """Simpan embedding satu tangan untuk satu model. Kalau sudah ada, datanya diganti."""
+    tangan = cari_tangan(s, orang_id, sisi, model)
     if tangan is None:
-        tangan = Tangan(orang_id=orang_id, sisi=sisi)
+        tangan = Tangan(orang_id=orang_id, sisi=sisi, model=model)
         s.add(tangan)
     tangan.embedding = embedding
-    tangan.model = model
 
 
 def semua_tangan(s, model):

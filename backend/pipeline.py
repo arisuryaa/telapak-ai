@@ -4,6 +4,7 @@ Proses berhenti di pemeriksaan pertama yang gagal, dan alasannya disimpan di has
 """
 
 import base64
+import time
 
 import cv2
 import numpy as np
@@ -22,12 +23,21 @@ def baca_foto(data_url):
     return cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
 
 
-def proses_foto(foto):
-    """Deteksi tangan, cek aturan, potong ROI, lalu buat embedding dengan model.
+def proses_foto(foto, nama_model):
+    """Deteksi tangan, cek aturan, potong ROI, lalu buat embedding dengan model `nama_model`.
 
     Kembalikan dict. Kunci yang belum tercapai bernilai None.
     """
-    hasil = {"foto": foto, "titik": None, "sisi": None, "roi": None, "embedding": None, "gagal": None}
+    hasil = {
+        "foto": foto,
+        "titik": None,
+        "sisi": None,
+        "roi": None,
+        "model": nama_model,
+        "embedding": None,
+        "waktu_model_ms": None,
+        "gagal": None,
+    }
     tinggi, lebar = foto.shape[:2]
 
     # 1. Cari tangan
@@ -59,8 +69,10 @@ def proses_foto(foto):
         return hasil
 
     # 4. Ubah ROI menjadi embedding dengan model
-    if not model.model_siap():
-        hasil["gagal"] = "Model belum dibuat. Isi fungsi buat_embedding di backend/model.py"
+    if nama_model is None:
+        hasil["gagal"] = "Model belum ada. Jalankan training dulu: training/latih.py"
         return hasil
-    hasil["embedding"] = [float(x) for x in model.buat_embedding(roi["roi"])]
+    mulai = time.perf_counter()
+    hasil["embedding"] = [float(x) for x in model.buat_embedding(roi["roi"], nama_model)]
+    hasil["waktu_model_ms"] = round(1000 * (time.perf_counter() - mulai), 1)
     return hasil

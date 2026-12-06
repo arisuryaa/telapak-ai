@@ -29,14 +29,21 @@ def body_daftar(embedding, **ubah):
     return body
 
 
-def test_tanpa_model_berhenti_setelah_roi(client):
+def test_tanpa_file_model_berhenti_setelah_roi(client, monkeypatch):
+    monkeypatch.setattr(model, "model_tersedia", lambda: [])  # pura-pura belum ada file model
     p = client.get("/api/pengaturan").get_json()
-    assert p["model"] is None and p["model_siap"] is False
+    assert p["model_siap"] is False and p["model_tersedia"] == []
 
     r = client.post("/api/scan", json={"foto": FOTO}).get_json()
-    assert r["status"] == "gagal" and r["pesan"].startswith("Model belum dibuat")
+    assert r["status"] == "gagal" and r["pesan"].startswith("Model belum ada")
     judul = [l["judul"] for l in r["langkah"]]
-    assert judul == ["Foto dari kamera", "Deteksi tangan", "Telapak diluruskan", "ROI abu-abu"]
+    assert judul == [
+        "Foto dari kamera",
+        "Deteksi tangan",
+        "Telapak diluruskan",
+        "ROI abu-abu",
+        "Garis telapak (Otsu)",
+    ]
 
     s = client.post("/api/sampel", json={"foto": FOTO}).get_json()
     assert s["valid"] is False and s["sisi"] == "kanan"
@@ -50,7 +57,7 @@ def test_daftar_lalu_dikenali(client, model_palsu):
     r = client.post("/api/scan", json={"foto": FOTO, "batas": 0.4}).get_json()
     assert r["status"] == "dikenali" and r["pesan"] == "Dikenali sebagai dewa"
     assert r["terdekat"]["jarak"] == pytest.approx(0.0, abs=1e-6)
-    assert r["langkah"][-1]["judul"] == "Pencocokan" and r["langkah"][-1]["no"] == 6
+    assert r["langkah"][-1]["judul"] == "Pencocokan" and r["langkah"][-1]["no"] == 7
 
 
 def test_scan_tanpa_data_terdaftar(client, model_palsu):
@@ -109,18 +116,57 @@ def test_hapus(client, model_palsu):
     assert client.get("/api/orang").get_json() == []
 
 
-def test_model_lain_tidak_dibandingkan(client, model_palsu, monkeypatch):
+def test_pilihan_model(client, model_palsu):
+    p = client.get("/api/pengaturan").get_json()
+    assert p["model_tersedia"] == ["palsu", "palsu2"]
+    assert p["batas_bawaan"] == {"palsu": 0.45, "palsu2": 0.35}
+
+    # Daftar dengan model "palsu"; scan dengan "palsu2" tidak membandingkannya.
     e = ambil_sampel(client)["embedding"]
-    client.post("/api/orang", json=body_daftar(e))
-    monkeypatch.setattr(model, "NAMA_MODEL", "model-baru")
+    r = client.post("/api/orang", json=body_daftar(e, model="palsu"))
+    assert r.get_json()["orang"]["tangan"] == [{"sisi": "kanan", "model": "palsu"}]
+    r = client.post("/api/scan", json={"foto": FOTO, "model": "palsu2"}).get_json()
+    assert r["model"] == "palsu2" and r["batas"] == 0.35
+    assert r["status"] == "tidak_dikenal" and r["jarak"] == []
+    r = client.post("/api/scan", json={"foto": FOTO, "model": "palsu"}).get_json()
+    assert r["status"] == "dikenali" and r["batas"] == 0.45
+
+    # Langkah model menampilkan nama model dan waktunya.
+    angka_model = r["langkah"][-2]["angka"]
+    assert angka_model["model"] == "palsu" and angka_model["waktu model"].endswith(" ms")
+
+
+def test_model_tidak_dikenal(client, model_palsu):
+    for alamat in ("/api/scan", "/api/sampel"):
+        r = client.post(alamat, json={"foto": FOTO, "model": "tidak-ada"})
+        assert r.status_code == 400 and r.get_json()["pesan"] == "Model tidak dikenal: tidak-ada"
+    e = ambil_sampel(client)["embedding"]
+    assert client.post("/api/orang", json=body_daftar(e, model="tidak-ada")).status_code == 400
+
+
+def test_hanya_dibandingkan_dengan_sisi_yang_sama(client, model_palsu):
+    e = ambil_sampel(client)["embedding"]
+    # Embedding tangan kanan disimpan sebagai tangan KIRI: scan tangan kanan tidak boleh cocok.
+    client.post("/api/orang", json=body_daftar(e, sisi="kiri"))
     r = client.post("/api/scan", json={"foto": FOTO}).get_json()
     assert r["status"] == "tidak_dikenal" and r["jarak"] == []
+    assert r["pesan"] == "Belum ada tangan kanan yang terdaftar dengan model ini"
 
 
-def test_batas(client, model_palsu, monkeypatch):
+def test_batas(client, model_palsu):
     assert client.post("/api/scan", json={"foto": FOTO, "batas": 3}).get_json()["batas"] == 1.0
     assert client.post("/api/scan", json={"foto": FOTO, "batas": 0}).get_json()["batas"] == 0.05
+    # Tanpa batas dan tanpa model: model pertama dan batas bawaannya.
+    r = client.post("/api/scan", json={"foto": FOTO}).get_json()
+    assert r["model"] == "palsu" and r["batas"] == 0.45
 
-    monkeypatch.setenv("BATAS", "0.3")
-    c = create_app("sqlite://").test_client()
-    assert c.get("/api/pengaturan").get_json()["batas_bawaan"] == 0.3
+
+def test_satu_orang_bisa_daftar_di_dua_model(client, model_palsu):
+    e = ambil_sampel(client)["embedding"]
+    orang = client.post("/api/orang", json=body_daftar(e, model="palsu")).get_json()["orang"]
+    r = client.post("/api/orang", json=body_daftar(e, orang_id=orang["id"], model="palsu2"))
+    assert r.status_code == 201
+    assert r.get_json()["orang"]["tangan"] == [
+        {"sisi": "kanan", "model": "palsu"},
+        {"sisi": "kanan", "model": "palsu2"},
+    ]
