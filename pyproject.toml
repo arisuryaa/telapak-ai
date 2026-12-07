@@ -1,3 +1,7 @@
-# Pengaturan Black (perapi format kode Python) untuk backend/ dan training/.
+# Black: perapi format kode Python
 [tool.black]
 line-length = 100
+
+# Pylance/Pyright: training/ meng-import modul dari backend/ (lewat sys.path saat dijalankan)
+[tool.pyright]
+extraPaths = ["backend"]
