@@ -192,11 +192,10 @@ Semua angka diambil dari file di folder [hasil/](hasil/). Data uji: 527 foto dar
 
 ### Akurasi menebak class (training)
 
-| Model    | Input       | Akurasi uji | Waktu training (RTX 3050) | Ukuran file |
-| -------- | ----------- | ----------- | ------------------------- | ----------- |
-| ResNet50 | ROI abu-abu | **93,4%**   | 7,5 menit                 | 96 MB       |
-| VGG16    | ROI abu-abu | 89,0%       | 25,4 menit                | 540 MB      |
-| ResNet50 | garis Otsu  | 86,5%       | 7,0 menit                 | 96 MB       |
+| Model    | Akurasi uji | Waktu training (RTX 3050) | Ukuran file |
+| -------- | ----------- | ------------------------- | ----------- |
+| ResNet50 | **93,4%**   | 7,5 menit                 | 96 MB       |
+| VGG16    | 89,0%       | 25,4 menit                | 540 MB      |
 
 ### Pencocokan seperti di aplikasi
 
@@ -214,21 +213,6 @@ dengan 8 foto latih, lalu foto uji di-scan.
 - Jarak antara tangan kanan dan kiri **orang yang sama** rata-rata 0,68 pada model Gabungan, jauh di
   atas batas. Artinya model benar-benar membedakan tangan kanan dan kiri.
 
-### Analisis Otsu
-
-Otsu diuji sebagai **eksperimen**, tidak dipakai di aplikasi. ROI diolah dengan:
-
-1. **CLAHE**: mempertegas kontras.
-2. **Black-hat**: menonjolkan bagian gelap yang tipis (garis), mengabaikan bayangan yang lebar.
-3. **Otsu**: memilih batas otomatis untuk memisahkan garis dari kulit, hasilnya hitam-putih.
-4. Bintik kecil (< 40 piksel) dibuang karena garis telapak itu panjang.
-
-Lalu ResNet50 dilatih memakai gambar hitam-putih itu (`latih.py --input otsu`). Akurasinya **turun dari
-93,4% ke 86,5%**, karena Otsu membuang tekstur kulit dan ketebalan garis. Karena itu model memakai ROI
-abu-abu.
-
-![Contoh Otsu](hasil/grafik/04_contoh_otsu.png)
-
 ### Grafik
 
 Dibuat dengan [training/analisis.py](training/analisis.py), disimpan di [hasil/grafik/](hasil/grafik/).
@@ -237,17 +221,16 @@ Dibuat dengan [training/analisis.py](training/analisis.py), disimpan di [hasil/g
 | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
 | [Loss per epoch](hasil/grafik/01_loss.png)                         | Loss turun cepat sampai epoch 5, lalu mendatar: model sudah belajar.                                              |
 | [Akurasi latih vs validasi](hasil/grafik/02_akurasi_per_epoch.png) | Lingkaran = epoch yang disimpan (validasi tertinggi). Selisih latih dan validasi kecil = tidak overfitting parah. |
-| [Akurasi uji](hasil/grafik/03_akurasi_uji.png)                     | ResNet50 abu-abu paling tinggi; input Otsu paling rendah.                                                         |
+| [Akurasi uji](hasil/grafik/03_akurasi_uji.png)                     | ResNet50 lebih tinggi dari VGG16 untuk menebak class.                                                             |
+| [Pencocokan](hasil/grafik/04_pencocokan.png)                       | Gabungan: EER paling kecil dan Rank-1 paling besar.                                                               |
 | [Sebaran jarak](hasil/grafik/05_sebaran_jarak.png)                 | Tangan sendiri berkumpul di jarak kecil, orang lain di jarak besar. Garis putus-putus = batas.                    |
 | [FAR dan FRR](hasil/grafik/06_far_frr.png)                         | Menaikkan batas menurunkan FRR tetapi menaikkan FAR. Titik hitam = EER.                                           |
-| [Pencocokan](hasil/grafik/07_pencocokan.png)                       | Gabungan: EER paling kecil dan Rank-1 paling besar.                                                               |
 
 ### Kesimpulan
 
 - **ResNet50** paling akurat menebak class dan paling ringan.
 - **VGG16** lebih baik untuk pencocokan, tetapi 5 kali lebih besar dan 3 kali lebih lama dilatih.
 - **Gabungan** paling akurat untuk pencocokan, dengan waktu proses ±18 ms per foto.
-- **Otsu** sebagai input model menurunkan akurasi (93,4% → 86,5%), jadi hanya menjadi bahan analisis.
 
 ---
 
@@ -258,7 +241,7 @@ telapak-ai/
 ├── backend/                  API Flask (Python)
 │   ├── app.py                semua endpoint API; jalankan file ini untuk menyalakan backend
 │   ├── model.py              memuat ResNet50 dan VGG16, membuat embedding, model gabungan, batas
-│   ├── palm.py               deteksi tangan (MediaPipe), potong ROI, garis Otsu (untuk analisis)
+│   ├── palm.py               deteksi tangan (MediaPipe), potong ROI
 │   ├── validation.py         aturan tangan: jari terbuka, telapak menghadap kamera, kualitas foto
 │   ├── pipeline.py           menjalankan langkah 1–5 untuk satu foto
 │   ├── matching.py           jarak kosinus antara embedding
@@ -372,12 +355,11 @@ telapak-ai/model/vgg16.pt
 .venv\Scripts\python training\uji_pencocokan.py --model gabungan  # ±3 menit, EER dan batas
 ```
 
-Untuk analisis Otsu dan grafik (opsional):
+Untuk grafik analisis (opsional):
 
 ```bash
-.venv\Scripts\python training\latih.py --model resnet50 --input otsu  # ±7 menit
-.venv\Scripts\python training\uji_pencocokan.py --model resnet50     # juga untuk vgg16
-.venv\Scripts\python training\analisis.py                            # ±2 menit, hasil: hasil/grafik/
+.venv\Scripts\python training\uji_pencocokan.py --model resnet50  # juga untuk vgg16
+.venv\Scripts\python training\analisis.py                         # ±2 menit, hasil: hasil/grafik/
 ```
 
 Hasil angkanya tersimpan di `hasil/`. Perintah `uji_pencocokan.py` juga bisa dijalankan dengan
@@ -493,6 +475,4 @@ Tes backend memakai SQLite di memori dan pengenal tiruan, jadi tidak membutuhkan
 - Simonyan, K., & Zisserman, A. (2015). Very deep convolutional networks for large-scale image
   recognition. _ICLR_. (VGG)
 - Zhang, F., dkk. (2020). MediaPipe Hands: On-device real-time hand tracking. _arXiv:2006.10214_.
-- Otsu, N. (1979). A threshold selection method from gray-level histograms. _IEEE Transactions on
-  Systems, Man, and Cybernetics_, 9(1), 62–66.
 - Zuiderveld, K. (1994). Contrast limited adaptive histogram equalization. _Graphics Gems IV_. (CLAHE)

@@ -1,6 +1,6 @@
 """Buat grafik analisis training dan pencocokan ke hasil/grafik/.
 
-Butuh hasil latih.py (ketiga model, termasuk --input otsu) dan uji_pencocokan.py.
+Butuh hasil latih.py (resnet50 dan vgg16) dan uji_pencocokan.py (ketiga model).
 
 Jalankan dari folder proyek:
   .venv\\Scripts\\python training\\analisis.py
@@ -10,7 +10,6 @@ import csv
 import json
 from pathlib import Path
 
-import cv2
 import matplotlib
 
 matplotlib.use("Agg")  # simpan ke file, tanpa membuka jendela
@@ -18,9 +17,7 @@ matplotlib.use("Agg")  # simpan ke file, tanpa membuka jendela
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
-import uji_pencocokan as uji  # noqa: E402  (sekaligus menambahkan backend/ ke sys.path)
-
-import palm  # noqa: E402
+import uji_pencocokan as uji  # noqa: E402
 
 FOLDER_PROYEK = Path(__file__).resolve().parent.parent
 FOLDER_HASIL = FOLDER_PROYEK / "hasil"
@@ -29,16 +26,14 @@ FOLDER_GRAFIK = FOLDER_HASIL / "grafik"
 NAMA = {
     "resnet50": "ResNet50",
     "vgg16": "VGG16",
-    "resnet50_otsu": "ResNet50 (input Otsu)",
     "gabungan": "Gabungan",
 }
 WARNA = {
     "resnet50": "#1d4ed8",
     "vgg16": "#ea580c",
-    "resnet50_otsu": "#7c3aed",
     "gabungan": "#15803d",
 }
-MODEL_LATIH = ["resnet50", "vgg16", "resnet50_otsu"]
+MODEL_LATIH = ["resnet50", "vgg16"]
 MODEL_COCOK = ["resnet50", "vgg16", "gabungan"]
 
 
@@ -75,7 +70,7 @@ def grafik_loss():
 
 
 def grafik_akurasi_epoch():
-    fig, semua_ax = plt.subplots(1, 3, figsize=(15, 4.5), sharey=True)
+    fig, semua_ax = plt.subplots(1, 2, figsize=(11, 4.5), sharey=True)
 
     for ax, nama in zip(semua_ax, MODEL_LATIH):
         r = baca_riwayat(nama)
@@ -110,7 +105,7 @@ def grafik_akurasi_epoch():
 def grafik_akurasi_uji():
     nilai = [100 * baca_json(f"{nama}_hasil.json")["akurasi_uji"] for nama in MODEL_LATIH]
 
-    fig, ax = plt.subplots(figsize=(7, 4.5))
+    fig, ax = plt.subplots(figsize=(6, 4.5))
     batang = ax.bar(
         [NAMA[n] for n in MODEL_LATIH], nilai, color=[WARNA[n] for n in MODEL_LATIH], width=0.6
     )
@@ -120,27 +115,6 @@ def grafik_akurasi_uji():
     ax.set_ylim(0, 105)
     ax.grid(axis="y", alpha=0.3)
     simpan(fig, "03_akurasi_uji.png")
-
-
-def grafik_otsu_contoh():
-    # Satu ROI uji dari 5 class pertama
-    folder = sorted((uji.FOLDER_SPLIT / "uji").iterdir())[:5]
-    roi = [cv2.imread(str(sorted(f.iterdir())[0]), cv2.IMREAD_GRAYSCALE) for f in folder]
-
-    fig, semua_ax = plt.subplots(2, len(roi), figsize=(2.4 * len(roi), 5.2))
-
-    for kolom, (r, f) in enumerate(zip(roi, folder)):
-        semua_ax[0, kolom].imshow(r, cmap="gray", vmin=0, vmax=255)
-        semua_ax[0, kolom].set_title(f.name, fontsize=9)
-        semua_ax[1, kolom].imshow(palm.garis_telapak(r), cmap="gray", vmin=0, vmax=255)
-
-    for ax in semua_ax.ravel():
-        ax.axis("off")
-
-    semua_ax[0, 0].text(-12, 64, "ROI abu-abu\n(dipakai model)", ha="right", va="center")
-    semua_ax[1, 0].text(-12, 64, "Garis Otsu\n(eksperimen)", ha="right", va="center")
-    fig.suptitle("Contoh ROI dan hasil Otsu")
-    simpan(fig, "04_contoh_otsu.png")
 
 
 def hitung_jarak_uji():
@@ -263,7 +237,7 @@ def grafik_pencocokan():
         ax.grid(axis="y", alpha=0.3)
 
     fig.suptitle("Hasil pencocokan pada data uji")
-    simpan(fig, "07_pencocokan.png")
+    simpan(fig, "04_pencocokan.png")
 
 
 def main():
@@ -273,7 +247,6 @@ def main():
     grafik_loss()
     grafik_akurasi_epoch()
     grafik_akurasi_uji()
-    grafik_otsu_contoh()
     grafik_pencocokan()
 
     jarak = hitung_jarak_uji()
