@@ -3,7 +3,6 @@
 Jalankan dari folder proyek:
   .venv\\Scripts\\python training\\latih.py --model resnet50
   .venv\\Scripts\\python training\\latih.py --model vgg16
-  .venv\\Scripts\\python training\\latih.py --model resnet50 --input otsu
 
 Hasil: model/<nama>.pt, hasil/<nama>_riwayat.csv, hasil/<nama>_hasil.json
 """
@@ -11,13 +10,10 @@ Hasil: model/<nama>.pt, hasil/<nama>_riwayat.csv, hasil/<nama>_hasil.json
 import argparse
 import csv
 import json
-import sys
 import time
 from pathlib import Path
 
-import numpy as np
 import torch
-from PIL import Image
 from torch import nn
 from torch.utils.data import DataLoader
 from torchvision import datasets, models, transforms
@@ -27,33 +23,19 @@ FOLDER_SPLIT = FOLDER_PROYEK / "data" / "split"
 FOLDER_MODEL = FOLDER_PROYEK / "model"
 FOLDER_HASIL = FOLDER_PROYEK / "hasil"
 
-sys.path.insert(0, str(FOLDER_PROYEK / "backend"))  # supaya bisa import kode backend
-import palm  # noqa: E402
-
 # Normalisasi yang dipakai saat model dilatih dengan ImageNet
 RATA_IMAGENET = [0.485, 0.456, 0.406]
 SIMPANGAN_IMAGENET = [0.229, 0.224, 0.225]
 
 
-def ke_garis_otsu(gambar):
-    """ROI -> garis telapak hitam-putih (fungsi yang sama dengan aplikasi)."""
-    abu = np.array(gambar.convert("L"))
-
-    return Image.fromarray(palm.garis_telapak(abu)).convert("RGB")
-
-
-def buat_transform(jenis_input, untuk_latih):
+def buat_transform(untuk_latih):
     """Langkah yang dijalankan pada setiap gambar sebelum masuk model."""
     langkah = []
 
-    if jenis_input == "otsu":
-        langkah.append(transforms.Lambda(ke_garis_otsu))
-
     if untuk_latih:
         # Augmentasi: ubah sedikit secara acak supaya model tidak menghafal foto
-        latar = 255 if jenis_input == "otsu" else 0  # warna pojok kosong setelah diputar
         langkah += [
-            transforms.RandomRotation(10, fill=latar),
+            transforms.RandomRotation(10),
             transforms.RandomResizedCrop(128, scale=(0.85, 1.0), ratio=(0.95, 1.05)),
             transforms.ColorJitter(brightness=0.3, contrast=0.3),
         ]
@@ -99,16 +81,15 @@ def main():
     parser.add_argument("--epoch", type=int, default=15)
     parser.add_argument("--batch", type=int, default=32)
     parser.add_argument("--lr", type=float, default=1e-4, help="learning rate")
-    parser.add_argument("--input", choices=["abu", "otsu"], default="abu")
     args = parser.parse_args()
 
     torch.manual_seed(42)  # supaya hasilnya bisa diulang
     perangkat = "cuda" if torch.cuda.is_available() else "cpu"
-    nama = args.model if args.input == "abu" else f"{args.model}_otsu"
+    nama = args.model
 
     # 1. Data: ImageFolder memakai nama folder sebagai label
-    transform_latih = buat_transform(args.input, untuk_latih=True)
-    transform_uji = buat_transform(args.input, untuk_latih=False)
+    transform_latih = buat_transform(untuk_latih=True)
+    transform_uji = buat_transform(untuk_latih=False)
 
     data_latih = datasets.ImageFolder(FOLDER_SPLIT / "latih", transform_latih)
     data_validasi = datasets.ImageFolder(FOLDER_SPLIT / "validasi", transform_uji)
@@ -168,7 +149,6 @@ def main():
                 "bobot": model.state_dict(),
                 "class": data_latih.classes,
                 "model": args.model,
-                "input": args.input,
             }
             torch.save(simpan, file_model)
 
@@ -185,7 +165,6 @@ def main():
 
     hasil = {
         "model": args.model,
-        "input": args.input,
         "jumlah_class": jumlah_class,
         "akurasi_validasi_terbaik": round(terbaik, 4),
         "akurasi_uji": round(akurasi_uji, 4),

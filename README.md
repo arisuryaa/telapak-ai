@@ -55,7 +55,7 @@ tangan **11k Hands**, lalu dipakai bersama (model **Gabungan**).
 
 ## 2. Cara kerja, langkah demi langkah
 
-Setiap foto dari webcam melewati 7 langkah. Semua langkah ini juga ditampilkan dengan gambar di
+Setiap foto dari webcam melewati 6 langkah. Semua langkah ini juga ditampilkan dengan gambar di
 halaman **Hasil** aplikasi.
 
 ### Langkah 1: Foto dari kamera
@@ -81,19 +81,7 @@ Bagian tengah telapak dipotong: kotak persegi selebar telapak, tepat di bawah pa
 ini disebut **ROI** (_Region of Interest_), diubah ke abu-abu, lalu diperkecil ke **128×128 piksel**.
 Potongan yang sebagian isinya berada di luar foto ditolak.
 
-### Langkah 5: Garis telapak (Otsu)
-
-Untuk menampilkan garis-garis telapak, ROI diolah dengan:
-
-1. **CLAHE**: mempertegas kontras.
-2. **Black-hat**: menonjolkan bagian gelap yang tipis (garis), mengabaikan bayangan yang lebar.
-3. **Otsu**: memilih batas otomatis untuk memisahkan garis dari kulit, hasilnya hitam-putih.
-4. Bintik kecil (< 40 piksel) dibuang karena garis telapak itu panjang.
-
-Langkah ini untuk **visualisasi**. Model tetap menerima ROI abu-abu, karena dari eksperimen (lihat
-[Hasil](#4-hasil)) input hitam-putih membuat akurasi turun.
-
-### Langkah 6: Model membuat embedding
+### Langkah 5: Model membuat embedding
 
 ROI abu-abu dimasukkan ke model **CNN** (_Convolutional Neural Network_). Hasilnya adalah daftar
 angka yang disebut **embedding**, semacam "sidik angka" telapak. Telapak yang sama menghasilkan
@@ -116,7 +104,7 @@ Model **Gabungan** menyambung embedding ResNet50 dan VGG16 dengan bobot sama. Se
 kosinus embedding sambungan ini sama dengan **rata-rata jarak kedua model**. Ibarat dua juri menilai
 bersama: kalau satu ragu, yang lain membantu.
 
-### Langkah 7: Pencocokan
+### Langkah 6: Pencocokan
 
 Embedding hasil scan dibandingkan dengan setiap tangan terdaftar memakai **jarak kosinus**:
 **0 = sama persis**, makin besar makin berbeda.
@@ -204,11 +192,10 @@ Semua angka diambil dari file di folder [hasil/](hasil/). Data uji: 527 foto dar
 
 ### Akurasi menebak class (training)
 
-| Model    | Input       | Akurasi uji | Waktu training (RTX 3050) | Ukuran file |
-| -------- | ----------- | ----------- | ------------------------- | ----------- |
-| ResNet50 | ROI abu-abu | **93,4%**   | 7,5 menit                 | 96 MB       |
-| VGG16    | ROI abu-abu | 89,0%       | 25,4 menit                | 540 MB      |
-| ResNet50 | garis Otsu  | 86,5%       | 7,0 menit                 | 96 MB       |
+| Model    | Akurasi uji | Waktu training (RTX 3050) | Ukuran file |
+| -------- | ----------- | ------------------------- | ----------- |
+| ResNet50 | **93,4%**   | 7,5 menit                 | 96 MB       |
+| VGG16    | 89,0%       | 25,4 menit                | 540 MB      |
 
 ### Pencocokan seperti di aplikasi
 
@@ -226,13 +213,24 @@ dengan 8 foto latih, lalu foto uji di-scan.
 - Jarak antara tangan kanan dan kiri **orang yang sama** rata-rata 0,68 pada model Gabungan, jauh di
   atas batas. Artinya model benar-benar membedakan tangan kanan dan kiri.
 
+### Grafik
+
+Dibuat dengan [training/analisis.py](training/analisis.py), disimpan di [hasil/grafik/](hasil/grafik/).
+
+| Grafik                                                             | Cara membaca                                                                                                      |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| [Loss per epoch](hasil/grafik/01_loss.png)                         | Loss turun cepat sampai epoch 5, lalu mendatar: model sudah belajar.                                              |
+| [Akurasi latih vs validasi](hasil/grafik/02_akurasi_per_epoch.png) | Lingkaran = epoch yang disimpan (validasi tertinggi). Selisih latih dan validasi kecil = tidak overfitting parah. |
+| [Akurasi uji](hasil/grafik/03_akurasi_uji.png)                     | ResNet50 lebih tinggi dari VGG16 untuk menebak class.                                                             |
+| [Pencocokan](hasil/grafik/04_pencocokan.png)                       | Gabungan: EER paling kecil dan Rank-1 paling besar.                                                               |
+| [Sebaran jarak](hasil/grafik/05_sebaran_jarak.png)                 | Tangan sendiri berkumpul di jarak kecil, orang lain di jarak besar. Garis putus-putus = batas.                    |
+| [FAR dan FRR](hasil/grafik/06_far_frr.png)                         | Menaikkan batas menurunkan FRR tetapi menaikkan FAR. Titik hitam = EER.                                           |
+
 ### Kesimpulan
 
 - **ResNet50** paling akurat menebak class dan paling ringan.
 - **VGG16** lebih baik untuk pencocokan, tetapi 5 kali lebih besar dan 3 kali lebih lama dilatih.
 - **Gabungan** paling akurat untuk pencocokan, dengan waktu proses ±18 ms per foto.
-- **Otsu** sebagai input model menurunkan akurasi (93,4% → 86,5%), karena gambar hitam-putih membuang
-  tekstur kulit. Otsu dipakai untuk menampilkan garis telapak saja.
 
 ---
 
@@ -243,9 +241,9 @@ telapak-ai/
 ├── backend/                  API Flask (Python)
 │   ├── app.py                semua endpoint API; jalankan file ini untuk menyalakan backend
 │   ├── model.py              memuat ResNet50 dan VGG16, membuat embedding, model gabungan, batas
-│   ├── palm.py               deteksi tangan (MediaPipe), potong ROI, garis telapak (Otsu)
+│   ├── palm.py               deteksi tangan (MediaPipe), potong ROI
 │   ├── validation.py         aturan tangan: jari terbuka, telapak menghadap kamera, kualitas foto
-│   ├── pipeline.py           menjalankan langkah 1–6 untuk satu foto
+│   ├── pipeline.py           menjalankan langkah 1–5 untuk satu foto
 │   ├── matching.py           jarak kosinus antara embedding
 │   ├── steps.py              menyusun kartu langkah untuk halaman Hasil
 │   ├── db.py                 tabel MySQL (orang, tangan) dan fungsi datanya
@@ -263,8 +261,9 @@ telapak-ai/
 │   ├── siapkan_dataset.py    11k Hands → data/dataset/<id>_<kanan|kiri>/
 │   ├── bagi_dataset.py       data/dataset → data/split/{latih,validasi,uji}/
 │   ├── latih.py              melatih ResNet50 atau VGG16
-│   └── uji_pencocokan.py     mengukur EER dan memilih batas
-├── hasil/                    angka hasil training dan pengujian (ikut git)
+│   ├── uji_pencocokan.py     mengukur EER dan memilih batas
+│   └── analisis.py           membuat grafik ke hasil/grafik/
+├── hasil/                    angka dan grafik hasil training dan pengujian (ikut git)
 ├── data/                     dataset (TIDAK ikut git, terlalu besar)
 ├── model/                    file model hasil training (TIDAK ikut git, terlalu besar)
 ├── pyproject.toml            pengaturan Black (perapi kode Python)
@@ -356,6 +355,13 @@ telapak-ai/model/vgg16.pt
 .venv\Scripts\python training\uji_pencocokan.py --model gabungan  # ±3 menit, EER dan batas
 ```
 
+Untuk grafik analisis (opsional):
+
+```bash
+.venv\Scripts\python training\uji_pencocokan.py --model resnet50  # juga untuk vgg16
+.venv\Scripts\python training\analisis.py                         # ±2 menit, hasil: hasil/grafik/
+```
+
 Hasil angkanya tersimpan di `hasil/`. Perintah `uji_pencocokan.py` juga bisa dijalankan dengan
 `--model resnet50` atau `--model vgg16`.
 
@@ -393,7 +399,7 @@ Untuk mematikan, tekan `Ctrl + C` di kedua terminal.
 | Halaman            | Alamat    | Isinya                                                                     |
 | ------------------ | --------- | -------------------------------------------------------------------------- |
 | **Scan**           | `/`       | Pilih model dan batas, lalu tunjukkan telapak. Foto diambil otomatis.      |
-| **Hasil**          | `/hasil`  | Jawaban (dikenali/tidak), lalu 7 langkah pemrosesan lengkap dengan gambar. |
+| **Hasil**          | `/hasil`  | Jawaban (dikenali/tidak), lalu 6 langkah pemrosesan lengkap dengan gambar. |
 | **Daftar**         | `/daftar` | Pilih model, isi data diri, pilih tangan kanan/kiri, lalu ambil 8 sampel.  |
 | **Data terdaftar** | `/data`   | Daftar orang dan tangan yang terdaftar (beserta modelnya); bisa dihapus.   |
 
@@ -404,7 +410,7 @@ Untuk mematikan, tekan `Ctrl + C` di kedua terminal.
 2. Izinkan akses kamera. Tunjukkan telapak kanan sekitar 30–50 cm dari kamera, jari terbuka, lalu
    tahan diam. Delapan sampel diambil otomatis.
 3. Buka **Scan**, pastikan model yang sama (**Gabungan**), lalu tunjukkan telapak kanan lagi.
-4. Halaman Hasil menampilkan **"Dikenali sebagai …"** beserta 7 langkahnya.
+4. Halaman Hasil menampilkan **"Dikenali sebagai …"** beserta 6 langkahnya.
 
 Tips:
 
@@ -455,8 +461,9 @@ npm run format
 ```
 
 Tes backend memakai SQLite di memori dan pengenal tiruan, jadi tidak membutuhkan MySQL maupun file model.
-- He, K., Zhang, X., Ren, S., & Sun, J. (2016). Deep residual learning for image recognition. *CVPR*. (ResNet)
-- Deng, J., Guo, J., Xue, N., & Zafeiriou, S. (2019). ArcFace: Additive angular margin loss for deep face recognition. *CVPR*. (ArcFace)
+
+- He, K., Zhang, X., Ren, S., & Sun, J. (2016). Deep residual learning for image recognition. _CVPR_. (ResNet)
+- Deng, J., Guo, J., Xue, N., & Zafeiriou, S. (2019). ArcFace: Additive angular margin loss for deep face recognition. _CVPR_. (ArcFace)
 
 ## 14. Rujukan
 
@@ -468,6 +475,4 @@ Tes backend memakai SQLite di memori dan pengenal tiruan, jadi tidak membutuhkan
 - Simonyan, K., & Zisserman, A. (2015). Very deep convolutional networks for large-scale image
   recognition. _ICLR_. (VGG)
 - Zhang, F., dkk. (2020). MediaPipe Hands: On-device real-time hand tracking. _arXiv:2006.10214_.
-- Otsu, N. (1979). A threshold selection method from gray-level histograms. _IEEE Transactions on
-  Systems, Man, and Cybernetics_, 9(1), 62–66.
 - Zuiderveld, K. (1994). Contrast limited adaptive histogram equalization. _Graphics Gems IV_. (CLAHE)

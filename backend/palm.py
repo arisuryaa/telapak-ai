@@ -1,4 +1,4 @@
-"""Deteksi tangan, potong ROI telapak, dan ambil garis telapak (Otsu)."""
+"""Deteksi tangan dan potong ROI telapak."""
 
 import cv2
 import mediapipe as mp
@@ -7,13 +7,11 @@ import numpy as np
 UKURAN_ROI = 128  # piksel
 LEBAR_TELAPAK_MIN = 40  # piksel; lebih kecil = tangan terlalu jauh
 BAGIAN_LUAR_MAKS = 0.01  # maks. 1% isi ROI boleh berasal dari luar foto
-LUAS_GARIS_MIN = 40  # piksel; bintik lebih kecil dianggap noise
 
 _hands = mp.solutions.hands.Hands(
     static_image_mode=True, max_num_hands=1, min_detection_confidence=0.6
 )
 _CLAHE = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(4, 4))
-_KUAS_BLACKHAT = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
 
 
 def deteksi_tangan(foto):
@@ -94,30 +92,5 @@ def potong_roi(foto, titik):
 
 
 def pertegas_kontras(roi):
-    """CLAHE: ratakan kontras per kotak kecil supaya garis lebih jelas."""
+    """CLAHE: ratakan kontras per kotak kecil (dipakai cek ketajaman ROI)."""
     return _CLAHE.apply(roi)
-
-
-def garis_telapak(roi):
-    """Garis telapak hitam di latar putih.
-
-    Otsu langsung pada ROI hanya memisahkan terang dan bayangan, jadi garisnya ditonjolkan dulu.
-    """
-    # 1. Pertegas kontras dan haluskan noise
-    halus = cv2.GaussianBlur(pertegas_kontras(roi), (3, 3), 0)
-
-    # 2. Black-hat: ambil bagian gelap yang tipis (garis), buang bayangan yang lebar
-    blackhat = cv2.morphologyEx(halus, cv2.MORPH_BLACKHAT, _KUAS_BLACKHAT)
-
-    # 3. Otsu memilih batas otomatis: garis vs kulit
-    _, biner = cv2.threshold(blackhat, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-
-    # 4. Buang bintik kecil; garis telapak panjang
-    jumlah, label, info, _ = cv2.connectedComponentsWithStats(biner, connectivity=8)
-    garis = np.zeros_like(biner)
-
-    for i in range(1, jumlah):  # 0 = latar
-        if info[i, cv2.CC_STAT_AREA] >= LUAS_GARIS_MIN:
-            garis[label == i] = 255
-
-    return 255 - garis

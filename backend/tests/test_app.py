@@ -45,7 +45,6 @@ def test_tanpa_file_model_berhenti_setelah_roi(client, monkeypatch):
         "Deteksi tangan",
         "Telapak diluruskan",
         "ROI abu-abu",
-        "Garis telapak (Otsu)",
     ]
 
     s = client.post("/api/sampel", json={"foto": FOTO}).get_json()
@@ -61,7 +60,7 @@ def test_daftar_lalu_dikenali(client, model_palsu):
     r = client.post("/api/scan", json={"foto": FOTO, "batas": 0.4}).get_json()
     assert r["status"] == "dikenali" and r["pesan"] == "Dikenali sebagai dewa"
     assert r["terdekat"]["jarak"] == pytest.approx(0.0, abs=1e-6)
-    assert r["langkah"][-1]["judul"] == "Pencocokan" and r["langkah"][-1]["no"] == 7
+    assert r["langkah"][-1]["judul"] == "Pencocokan" and r["langkah"][-1]["no"] == 6
 
 
 def test_scan_tanpa_data_terdaftar(client, model_palsu):
