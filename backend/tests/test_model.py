@@ -1,4 +1,4 @@
-"""Tes model sungguhan. Model yang file-nya belum ada (training belum dijalankan) dilewati."""
+"""Tes model sungguhan; dilewati kalau file model belum ada."""
 
 from pathlib import Path
 
@@ -17,9 +17,11 @@ PANJANG_EMBEDDING = {"resnet50": 2048, "vgg16": 4096, "gabungan": 2048 + 4096}
 def test_embedding(nama):
     if nama not in model.model_tersedia():
         pytest.skip(f"file model/{nama}.pt belum ada")
+
     a = np.array(model.buat_embedding(ROI_CONTOH, nama))
     b = np.array(model.buat_embedding(ROI_CONTOH, nama))
     c = np.array(model.buat_embedding(GARIS_MIRING, nama))
+
     assert a.shape == (PANJANG_EMBEDDING[nama],)
     assert abs(np.linalg.norm(a) - 1) < 1e-4  # panjang vektor 1
     assert np.allclose(a, b, atol=1e-5)  # gambar sama -> embedding sama
@@ -33,6 +35,7 @@ def test_jarak_gabungan_adalah_rata_rata():
     def jarak(nama):
         a = np.array(model.buat_embedding(ROI_CONTOH, nama))
         b = np.array(model.buat_embedding(GARIS_MIRING, nama))
+
         return 1 - a @ b
 
     rata_rata = (jarak("resnet50") + jarak("vgg16")) / 2

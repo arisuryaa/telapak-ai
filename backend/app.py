@@ -1,8 +1,4 @@
-"""app.py - API Flask untuk Telapak AI.
-
-Jalankan:  python app.py
-Dokumentasi API (Swagger UI): http://127.0.0.1:5000/api/docs
-"""
+"""API Flask Telapak AI. Jalankan: python app.py, dokumentasi di /api/docs."""
 
 import math
 import os
@@ -18,13 +14,13 @@ from matching import hitung_jarak
 from pipeline import baca_foto, proses_foto
 from steps import susun_langkah
 
-JUMLAH_SAMPEL = 8  # foto yang diambil saat mendaftarkan satu tangan
+JUMLAH_SAMPEL = 8  # foto per tangan saat mendaftar
 BATAS_MIN = 0.05
 BATAS_MAKS = 1.0
 DATABASE_BAWAAN = "mysql+pymysql://root:@localhost:3306/telapak_ai"
 FOLDER_BACKEND = os.path.dirname(os.path.abspath(__file__))
 
-# Halaman Swagger UI yang membaca openapi.yaml. Swagger UI dimuat dari CDN.
+# Swagger UI (dari CDN) yang membaca openapi.yaml
 HALAMAN_DOCS = """<!doctype html>
 <html lang="id">
 <head>
@@ -41,43 +37,47 @@ HALAMAN_DOCS = """<!doctype html>
 
 
 def galat(pesan, status=400, **tambahan):
-    """Balasan error: {"pesan": "..."} dengan kode status HTTP."""
+    """Balasan error {"pesan": ...}."""
     return jsonify({"pesan": pesan, **tambahan}), status
 
 
 def baca_batas(nilai, bawaan):
-    """Ambil batas dari permintaan, dijaga tetap di antara BATAS_MIN dan BATAS_MAKS."""
+    """Batas dari request, dijaga di antara BATAS_MIN dan BATAS_MAKS."""
     try:
         batas = float(nilai)
     except (TypeError, ValueError):
         return bawaan
+
     return min(BATAS_MAKS, max(BATAS_MIN, batas))
 
 
 def embedding_valid(embedding):
-    """True kalau embedding berisi JUMLAH_SAMPEL daftar angka yang panjangnya sama."""
+    """True kalau berisi JUMLAH_SAMPEL daftar angka yang sama panjang."""
     if not isinstance(embedding, list) or len(embedding) != JUMLAH_SAMPEL:
         return False
+
     for sampel in embedding:
         if not isinstance(sampel, list) or len(sampel) == 0 or len(sampel) != len(embedding[0]):
             return False
+
         for angka in sampel:
             if isinstance(angka, bool) or not isinstance(angka, (int, float)):
                 return False
+
             if not math.isfinite(angka):
                 return False
+
     return True
 
 
 def pilih_model(body):
-    """Nama model dari permintaan. Kosong = model pertama yang tersedia (None kalau belum ada).
-
-    Kembalikan (nama, pesan_galat).
-    """
+    """Kembalikan (nama_model, pesan_galat). Kosong = model pertama yang tersedia."""
     tersedia = model.model_tersedia()
     nama = body.get("model") or (tersedia[0] if tersedia else None)
+
     if nama is not None and nama not in tersedia:
         return None, f"Model tidak dikenal: {nama}"
+
     return nama, None
 
 
@@ -99,6 +99,7 @@ def create_app(database_url=None):
     @app.get("/api/pengaturan")
     def pengaturan():
         tersedia = model.model_tersedia()
+
         return jsonify(
             {
                 "model_tersedia": tersedia,
@@ -113,12 +114,15 @@ def create_app(database_url=None):
     @app.post("/api/scan")
     def scan():
         body = request.get_json(silent=True) or {}
+
         foto = baca_foto(body.get("foto"))
         if foto is None:
             return galat("Foto tidak valid")
+
         nama_model, pesan_galat = pilih_model(body)
         if pesan_galat:
             return galat(pesan_galat)
+
         batas = baca_batas(body.get("batas"), model.BATAS_BAWAAN.get(nama_model, 0.45))
 
         hasil = proses_foto(foto, nama_model)
@@ -137,7 +141,8 @@ def create_app(database_url=None):
 
         with Session(engine) as s:
             semua = db.semua_tangan(s, nama_model)
-        # Tangan kanan hanya dibandingkan dengan tangan kanan, kiri dengan kiri.
+
+        # Kanan hanya dibandingkan dengan kanan, kiri dengan kiri
         terdaftar = [t for t in semua if t["sisi"] == hasil["sisi"]]
         jarak = hitung_jarak(hasil["embedding"], terdaftar)
         terdekat = jarak[0] if jarak else None
@@ -165,9 +170,11 @@ def create_app(database_url=None):
     @app.post("/api/sampel")
     def sampel():
         body = request.get_json(silent=True) or {}
+
         foto = baca_foto(body.get("foto"))
         if foto is None:
             return galat("Foto tidak valid")
+
         nama_model, pesan_galat = pilih_model(body)
         if pesan_galat:
             return galat(pesan_galat)
@@ -177,6 +184,7 @@ def create_app(database_url=None):
             return jsonify(
                 {"valid": False, "pesan": hasil["gagal"], "sisi": hasil["sisi"], "embedding": None}
             )
+
         return jsonify(
             {
                 "valid": True,
@@ -189,27 +197,36 @@ def create_app(database_url=None):
     @app.post("/api/orang")
     def simpan_orang():
         body = request.get_json(silent=True) or {}
+
         if body.get("persetujuan") is not True:
             return galat("Pendaftaran butuh persetujuan")
+
         nama_model, pesan_galat = pilih_model(body)
         if pesan_galat:
             return galat(pesan_galat)
+
         if nama_model is None:
             return galat("Model belum ada")
+
         sisi = body.get("sisi")
         if sisi not in db.SISI:
             return galat("Sisi tangan harus kiri atau kanan")
+
         if not embedding_valid(body.get("embedding")):
             return galat(f"Data sampel tidak lengkap, butuh {JUMLAH_SAMPEL} embedding")
 
+        # Tanpa orang_id = orang baru, jadi datanya harus lengkap
         orang_id = body.get("orang_id")
         if orang_id is None:
             nama = str(body.get("nama", "")).strip()
             umur = body.get("umur")
+
             if not nama or len(nama) > 100:
                 return galat("Nama wajib diisi (maks. 100 karakter)")
+
             if isinstance(umur, bool) or not isinstance(umur, int) or not 1 <= umur <= 120:
                 return galat("Umur harus angka 1–120")
+
             if body.get("status") not in db.STATUS:
                 return galat("Status tidak dikenal")
 
@@ -229,6 +246,7 @@ def create_app(database_url=None):
 
             db.simpan_tangan(s, orang_id, sisi, body["embedding"], nama_model)
             s.commit()
+
             return jsonify({"orang": db.ambil_orang(s, orang_id)}), 201
 
     @app.get("/api/orang")
@@ -240,8 +258,10 @@ def create_app(database_url=None):
     def detail(orang_id):
         with Session(engine) as s:
             orang = db.ambil_orang(s, orang_id)
+
         if orang is None:
             return galat("Orang tidak ditemukan", 404)
+
         return jsonify(orang)
 
     @app.delete("/api/orang/<int:orang_id>")
@@ -249,8 +269,10 @@ def create_app(database_url=None):
         with Session(engine) as s:
             ada = db.hapus_orang(s, orang_id)
             s.commit()
+
         if not ada:
             return galat("Orang tidak ditemukan", 404)
+
         return "", 204
 
     @app.delete("/api/orang")
@@ -258,6 +280,7 @@ def create_app(database_url=None):
         with Session(engine) as s:
             jumlah = db.hapus_semua(s)
             s.commit()
+
         return jsonify({"dihapus": jumlah})
 
     return app
@@ -269,6 +292,7 @@ if __name__ == "__main__":
     except db.DatabaseTidakTersedia as e:
         print(e)
         sys.exit(1)
+
     print("Memuat model:", ", ".join(model.model_tersedia()) or "belum ada")
     model.muat_semua()
     app.run(port=5000)

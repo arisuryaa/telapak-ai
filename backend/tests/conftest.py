@@ -1,4 +1,4 @@
-"""Alat bantu tes: titik tangan dari file contoh, detektor tangan palsu, dan model palsu."""
+"""Alat bantu tes: titik tangan contoh, detektor tangan palsu, dan model palsu."""
 
 import json
 from pathlib import Path
@@ -25,6 +25,7 @@ def titik_tangan(nama):
 def foto_uji():
     """Foto 640x480 berisi tekstur acak, cukup tajam untuk lolos cek kualitas ROI."""
     acak = np.random.default_rng(0).integers(0, 256, (TINGGI, LEBAR, 3), dtype=np.uint8)
+
     return cv2.GaussianBlur(acak, (5, 5), 0)
 
 
@@ -39,15 +40,18 @@ def tangan(monkeypatch):
     def deteksi_palsu(foto):
         if pilihan["nama"] is None:
             return None
+
         return titik_tangan(pilihan["nama"]), "Left"  # "Left" dari MediaPipe Python = tangan kanan
 
     monkeypatch.setattr(palm, "deteksi_tangan", deteksi_palsu)
+
     return pilihan
 
 
 def embedding_palsu(roi, nama):
     """Model palsu: ROI diperkecil menjadi 8x16 = 128 angka."""
     kecil = cv2.resize(roi, (16, 8), interpolation=cv2.INTER_AREA).astype(float).ravel()
+
     return list(kecil - kecil.mean())
 
 
