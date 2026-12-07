@@ -30,6 +30,7 @@ def test_satu_tangan_per_model(s):
     db.simpan_tangan(s, orang.id, "kanan", EMBEDDING, "model-b")  # model lain: data baru
     db.simpan_tangan(s, orang.id, "kanan", [[1.0]] * 8, "model-a")  # model sama: diganti
     s.commit()
+
     assert db.ambil_orang(s, orang.id)["tangan"] == [
         {"sisi": "kanan", "model": "model-a"},
         {"sisi": "kanan", "model": "model-b"},
@@ -46,6 +47,7 @@ def test_hapus(s):
     assert db.hapus_orang(s, a.id) is True
     assert db.hapus_orang(s, 999) is False
     s.commit()
+
     assert db.semua_tangan(s, "model-a") == []  # tangan ikut terhapus
     assert db.hapus_semua(s) == 1
 

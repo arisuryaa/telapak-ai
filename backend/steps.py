@@ -1,4 +1,4 @@
-"""steps.py - menyusun kartu langkah yang ditampilkan di halaman Hasil."""
+"""Menyusun kartu langkah untuk halaman Hasil."""
 
 import base64
 
@@ -7,47 +7,51 @@ import mediapipe as mp
 
 import palm
 
-HIJAU = (0, 200, 0)  # warna BGR
+# Warna BGR
+HIJAU = (0, 200, 0)
 MERAH = (0, 0, 255)
 KUNING = (0, 190, 255)
 
 
 def ke_data_url(gambar, format=".jpg"):
-    """Ubah gambar menjadi teks data URL supaya bisa langsung ditampilkan di browser."""
+    """Gambar -> data URL supaya bisa langsung tampil di browser."""
     ok, isi = cv2.imencode(format, gambar)
     if not ok:
         raise ValueError("gambar tidak bisa diubah")
+
     jenis = "image/jpeg" if format == ".jpg" else "image/png"
+
     return f"data:{jenis};base64," + base64.b64encode(isi.tobytes()).decode("ascii")
 
 
 def gambar_titik_tangan(foto, titik):
-    """Gambar kerangka tangan dan 21 titiknya di salinan foto."""
+    """Kerangka tangan dan 21 titiknya."""
     tinggi, lebar = foto.shape[:2]
     hasil = foto.copy()
     piksel = [(int(p.x * lebar), int(p.y * tinggi)) for p in titik]
+
     for a, b in mp.solutions.hands.HAND_CONNECTIONS:
         cv2.line(hasil, piksel[a], piksel[b], HIJAU, 2)
+
     for p in piksel:
         cv2.circle(hasil, p, 4, MERAH, -1)
+
     return hasil
 
 
 def gambar_kotak_roi(roi):
-    """Gambar kotak ROI dan garis pangkal jari di salinan foto yang sudah diluruskan."""
+    """Kotak ROI (hijau) dan garis pangkal jari (kuning) di foto yang diluruskan."""
     hasil = roi["foto_lurus"].copy()
     x1, y1, x2, y2 = roi["kotak"]
+
     cv2.rectangle(hasil, (x1, y1), (x2, y2), HIJAU, 3)
     cv2.line(hasil, roi["garis"][0], roi["garis"][1], KUNING, 3)
+
     return hasil
 
 
 def susun_langkah(hasil, jarak=None, batas=None):
-    """Kembalikan daftar langkah untuk halaman Hasil.
-
-    Langkah hanya muncul kalau datanya ada, jadi foto yang ditolak hanya menampilkan
-    langkah yang sempat dilewatinya.
-    """
+    """Langkah hanya muncul kalau datanya ada, jadi foto yang ditolak tampil sebagian."""
     foto = hasil["foto"]
     langkah = [
         {
@@ -86,6 +90,7 @@ def susun_langkah(hasil, jarak=None, batas=None):
                 "angka": {"sudut putar": f"{roi['sudut']:.1f}°"},
             }
         )
+
         langkah.append(
             {
                 "judul": "ROI abu-abu",
@@ -97,6 +102,7 @@ def susun_langkah(hasil, jarak=None, batas=None):
                 "angka": {"ukuran ROI": "128×128"},
             }
         )
+
         garis = palm.garis_telapak(roi["roi"])
         langkah.append(
             {
@@ -118,11 +124,13 @@ def susun_langkah(hasil, jarak=None, batas=None):
             "Model mengubah ROI abu-abu menjadi daftar angka (embedding) yang "
             "menggambarkan ciri telapak."
         )
+
         if hasil["model"] == "gabungan":
             penjelasan = (
                 "ResNet50 dan VGG16 memproses ROI yang sama. Kedua embedding (2048 + 4096 angka) "
                 "disambung dengan bobot sama, sehingga jarak gabungan = rata-rata jarak kedua model."
             )
+
         langkah.append(
             {
                 "judul": "Model: embedding",
@@ -152,4 +160,5 @@ def susun_langkah(hasil, jarak=None, batas=None):
 
     for nomor, l in enumerate(langkah, start=1):
         l["no"] = nomor
+
     return langkah

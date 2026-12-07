@@ -1,7 +1,4 @@
-"""pipeline.py - memproses satu foto dari kamera, langkah demi langkah.
-
-Proses berhenti di pemeriksaan pertama yang gagal, dan alasannya disimpan di hasil["gagal"].
-"""
+"""Proses satu foto: deteksi tangan, cek aturan, potong ROI, buat embedding."""
 
 import base64
 import time
@@ -15,19 +12,17 @@ from validation import cek_kualitas_roi, jari_terbuka, menghadap_kamera, sisi_da
 
 
 def baca_foto(data_url):
-    """Ubah foto dari browser (data URL base64 JPEG/PNG) menjadi gambar BGR. None kalau rusak."""
+    """Data URL base64 dari browser -> gambar BGR. None kalau rusak."""
     try:
         data = base64.b64decode(data_url.split(",", 1)[-1], validate=True)
     except (ValueError, TypeError, AttributeError):
         return None
+
     return cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
 
 
 def proses_foto(foto, nama_model):
-    """Deteksi tangan, cek aturan, potong ROI, lalu buat embedding dengan model `nama_model`.
-
-    Kembalikan dict. Kunci yang belum tercapai bernilai None.
-    """
+    """Berhenti di cek pertama yang gagal; alasannya ada di hasil["gagal"]."""
     hasil = {
         "foto": foto,
         "titik": None,
@@ -45,6 +40,7 @@ def proses_foto(foto, nama_model):
     if deteksi is None:
         hasil["gagal"] = "Tangan tidak terdeteksi"
         return hasil
+
     titik, label = deteksi
     hasil["titik"] = titik
     hasil["sisi"] = sisi_dari_label(label)
@@ -53,6 +49,7 @@ def proses_foto(foto, nama_model):
     if not jari_terbuka(titik, lebar, tinggi):
         hasil["gagal"] = "Buka semua jari"
         return hasil
+
     if not menghadap_kamera(titik, hasil["sisi"], lebar, tinggi):
         hasil["gagal"] = "Tunjukkan telapak tangan, bukan punggung tangan"
         return hasil
@@ -62,17 +59,21 @@ def proses_foto(foto, nama_model):
     if roi is None:
         hasil["gagal"] = "Tangan terlalu dekat/jauh atau keluar dari bingkai"
         return hasil
+
     hasil["roi"] = roi
+
     alasan = cek_kualitas_roi(roi["roi"])
     if alasan:
         hasil["gagal"] = alasan
         return hasil
 
-    # 4. Ubah ROI menjadi embedding dengan model
+    # 4. ROI -> embedding
     if nama_model is None:
         hasil["gagal"] = "Model belum ada. Jalankan training dulu: training/latih.py"
         return hasil
+
     mulai = time.perf_counter()
     hasil["embedding"] = [float(x) for x in model.buat_embedding(roi["roi"], nama_model)]
     hasil["waktu_model_ms"] = round(1000 * (time.perf_counter() - mulai), 1)
+
     return hasil
