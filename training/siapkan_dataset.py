@@ -113,7 +113,7 @@ def main():
             else:
                 tidak_cocok += 1
 
-        if alasan:
+        if roi is None:
             gagal[alasan] += 1
         else:
             nama_class = f"{label['id']}_{label['sisi']}"
