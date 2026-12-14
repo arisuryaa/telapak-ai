@@ -17,6 +17,7 @@ PORSI_VALIDASI = 0.15
 PORSI_UJI = 0.15
 
 
+# Memilih orang yang tangan kanan DAN kirinya masing-masing punya minimal 8 foto.
 def pilih_orang():
     """Orang yang tangan kanan DAN kirinya punya minimal MIN_FOTO foto."""
     jumlah = {f.name: len(list(f.iterdir())) for f in FOLDER_DATASET.iterdir()}
@@ -33,8 +34,10 @@ def pilih_orang():
             orang.append(id_orang)
 
     return sorted(orang)
+    # 106 id orang, urut: ['0000023', '0000025', '0000055', ...]
 
 
+# Membagi foto SATU kelas menjadi 3 bagian berurutan (latih, validasi, uji).
 def bagi(foto):
     """Bagi foto (urut nama) menjadi (latih, validasi, uji).
 
@@ -47,8 +50,13 @@ def bagi(foto):
     n_latih = n - n_validasi - n_uji
 
     return foto[:n_latih], foto[n_latih : n_latih + n_validasi], foto[n_latih + n_validasi :]
+    # Untuk 10 foto (foto01.png ... foto10.png):
+    #   latih    = foto01 sampai foto06  (6 foto)
+    #   validasi = foto07, foto08        (2 foto)
+    #   uji      = foto09, foto10        (2 foto)
 
 
+# Menjalankan pilih_orang() dan bagi(), lalu MENYALIN foto ke data/split/.
 def main():
     if FOLDER_SPLIT.exists():
         shutil.rmtree(FOLDER_SPLIT)  # mulai dari kosong
@@ -77,6 +85,12 @@ def main():
         print(f"  {kelompok:9s}: {n:5d} foto ({100 * n / semua:.0f}%)")
 
     print(f"Hasil di {FOLDER_SPLIT}")
+    # Dicetak ke layar:
+    #   106 orang x 2 tangan = 212 class, 3469 foto
+    #     latih    :  2415 foto (70%)
+    #     validasi :   527 foto (15%)
+    #     uji      :   527 foto (15%)
+    #   Hasil di ...\data\split
 
 
 if __name__ == "__main__":

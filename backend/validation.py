@@ -15,14 +15,17 @@ TAJAM_MIN = 20.0  # variansi Laplacian setelah CLAHE
 PASANGAN_JARI = [(8, 6), (12, 10), (16, 14), (20, 18)]
 
 
+# Mengubah label MediaPipe ("Left"/"Right") menjadi "kanan"/"kiri".
 def sisi_dari_label(label):
     """Label MediaPipe -> "kanan"/"kiri".
 
     MediaPipe mengira foto dicerminkan seperti kamera selfie, jadi tangan kanan dilaporkan "Left".
     """
     return "kanan" if label == "Left" else "kiri"
+    # "Left" -> "kanan"   dan   "Right" -> "kiri"   (MediaPipe Python mengira foto dicerminkan)
 
 
+# Mengecek apakah kelima jari terbuka lurus (ujung jari lebih jauh dari ruas tengah, jempol tidak rapat).
 def jari_terbuka(titik, lebar, tinggi):
     """True kalau kelima jari terbuka."""
     pergelangan = ke_piksel(titik, 0, lebar, tinggi)
@@ -40,8 +43,10 @@ def jari_terbuka(titik, lebar, tinggi):
     )
 
     return jempol > RASIO_JEMPOL * lebar_telapak
+    # True (kelima jari terbuka)  atau  False (ada jari yang menekuk, atau jempol rapat)
 
 
+# Mengecek apakah yang menghadap kamera adalah telapak (bukan punggung tangan) lewat perkalian silang.
 def menghadap_kamera(titik, sisi, lebar, tinggi):
     """True kalau telapak (bukan punggung tangan) yang menghadap kamera.
 
@@ -54,8 +59,10 @@ def menghadap_kamera(titik, sisi, lebar, tinggi):
     silang = a[0] * b[1] - a[1] * b[0]
 
     return silang < 0 if sisi == "kanan" else silang > 0
+    # True (telapak menghadap kamera)  atau  False (punggung tangan)
 
 
+# Menolak ROI yang terlalu gelap, terlalu terang, atau buram, dan mengembalikan alasan penolakannya.
 def cek_kualitas_roi(roi):
     """None kalau ROI bisa dipakai, atau alasan penolakannya."""
     if roi.mean() < TERANG_MIN:
@@ -68,3 +75,5 @@ def cek_kualitas_roi(roi):
         return "Foto kurang jelas, tahan tangan lebih diam"
 
     return None
+    # None                                   ROI layak dipakai
+    # "Foto terlalu gelap, tambah cahaya"     ROI ditolak beserta alasannya
