@@ -1,23 +1,23 @@
 """Deteksi tangan dan potong ROI telapak."""
 
+from typing import Any
+
 import cv2
-import mediapipe as mp
+from mediapipe.python.solutions import hands as mp_hands
 import numpy as np
 
 UKURAN_ROI = 128  # piksel
 LEBAR_TELAPAK_MIN = 40  # piksel; lebih kecil = tangan terlalu jauh
 BAGIAN_LUAR_MAKS = 0.01  # maks. 1% isi ROI boleh berasal dari luar foto
 
-_hands = mp.solutions.hands.Hands(
-    static_image_mode=True, max_num_hands=1, min_detection_confidence=0.6
-)
+_hands = mp_hands.Hands(static_image_mode=True, max_num_hands=1, min_detection_confidence=0.6)
 _CLAHE = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(4, 4))
 
 
 # Menjalankan MediaPipe pada foto untuk menemukan 21 titik tangan dan label tangan kiri/kanan.
 def deteksi_tangan(foto):
     """Kembalikan (21 titik tangan, "Left"/"Right"), atau None kalau tidak ada tangan."""
-    hasil = _hands.process(cv2.cvtColor(foto, cv2.COLOR_BGR2RGB))
+    hasil: Any = _hands.process(cv2.cvtColor(foto, cv2.COLOR_BGR2RGB))  # atribut MediaPipe dinamis
     if not hasil.multi_hand_landmarks:
         return None
 

@@ -3,7 +3,7 @@
 import base64
 
 import cv2
-import mediapipe as mp
+from mediapipe.python.solutions import hands as mp_hands  # impor langsung agar Pylance tidak error
 
 # Warna BGR
 HIJAU = (0, 200, 0)
@@ -31,7 +31,7 @@ def gambar_titik_tangan(foto, titik):
     hasil = foto.copy()
     piksel = [(int(p.x * lebar), int(p.y * tinggi)) for p in titik]
 
-    for a, b in mp.solutions.hands.HAND_CONNECTIONS:
+    for a, b in mp_hands.HAND_CONNECTIONS:
         cv2.line(hasil, piksel[a], piksel[b], HIJAU, 2)
 
     for p in piksel:
