@@ -16,10 +16,10 @@ import cv2
 FOLDER_PROYEK = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(FOLDER_PROYEK / "backend"))  # supaya bisa import kode backend
 
-import numpy as np  # noqa: E402
+import numpy as np
 
-import palm  # noqa: E402
-from validation import (  # noqa: E402
+import palm
+from validation import (
     PASANGAN_JARI,
     RASIO_JARI,
     cek_kualitas_roi,
@@ -34,6 +34,7 @@ FOLDER_HASIL = FOLDER_PROYEK / "data" / "dataset"
 SISI = {"palmar right": "kanan", "palmar left": "kiri"}  # punggung tangan (dorsal) tidak dipakai
 
 
+# Membaca HandInfo.csv dan mengambil foto TELAPAK saja (punggung tangan dibuang).
 def baca_label():
     """Baris CSV foto telapak saja: [{id, sisi, foto}, ...]."""
     with open(FILE_LABEL, encoding="utf-8") as f:
@@ -44,8 +45,11 @@ def baca_label():
         for b in baris
         if b["aspectOfHand"] in SISI
     ]
+    # Daftar 5.396 foto telapak:
+    #   [{"id": "0000000", "sisi": "kiri", "foto": "Hand_0000038.jpg"}, ...]
 
 
+# Mengecek apakah keempat jari (telunjuk sampai kelingking) lurus. Jempol tidak dicek.
 def empat_jari_lurus(titik, lebar, tinggi):
     """Seperti jari_terbuka di aplikasi, tetapi jempol tidak dicek.
 
@@ -61,8 +65,11 @@ def empat_jari_lurus(titik, lebar, tinggi):
             return False
 
     return True
+    # True (keempat jari lurus) atau False (ada jari yang menekuk)
 
 
+# Memeriksa SATU foto lewat 5 gerbang, lalu memotong ROI-nya.
+# Inilah bagian yang MEMBERSIHKAN dataset: foto yang gagal di salah satu gerbang dibuang.
 def proses(label):
     """Potong ROI satu foto. Kembalikan (roi, alasan_gagal, sisi_menurut_mediapipe)."""
     foto = cv2.imread(str(FOLDER_FOTO / label["foto"]))
@@ -93,8 +100,14 @@ def proses(label):
         return None, alasan, sisi_mediapipe
 
     return roi["roi"], None, sisi_mediapipe
+    # Tiga nilai: ROI, alasan gagal, sisi menurut MediaPipe:
+    #   lolos semua gerbang -> (array ROI 128x128 abu-abu, None, "kiri")
+    #   gagal di gerbang 4  -> (None, "kotak telapak keluar foto", "kiri")
+    #   gagal di gerbang 1  -> (None, "tangan tidak terdeteksi", None)
 
 
+# Menjalankan proses() untuk semua foto telapak. ROI yang lolos disimpan ke
+# data/dataset/<id>_<sisi>/, lalu ringkasannya dicetak ke layar.
 def main():
     semua = baca_label()
     print(f"{len(semua)} foto telapak di CSV")
@@ -140,6 +153,18 @@ def main():
     for minimal in (5, 8, 10):
         jumlah = sum(1 for n in per_class.values() if n >= minimal)
         print(f"  class dengan minimal {minimal} foto: {jumlah}")
+    # Dicetak ke layar:
+    #   5396 foto telapak di CSV
+    #     500/5396 foto diproses      (diulang setiap 500 foto)
+    #
+    #   Berhasil: 4410 dari 5396 foto (81.7%)
+    #   Gagal: {'kotak telapak keluar foto': 946, 'tangan tidak terdeteksi': 23,
+    #           'label kanan/kiri tidak cocok': 17}
+    #   Label kanan/kiri CSV cocok dengan MediaPipe: 5341/5373 (99.4%)
+    #   Jumlah class (folder): 332
+    #     class dengan minimal 5 foto: 303
+    #     class dengan minimal 8 foto: 253
+    #     class dengan minimal 10 foto: 219
 
 
 if __name__ == "__main__":

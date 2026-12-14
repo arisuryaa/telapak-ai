@@ -14,10 +14,10 @@ import matplotlib
 
 matplotlib.use("Agg")  # simpan ke file, tanpa membuka jendela
 
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
 
-import uji_pencocokan as uji  # noqa: E402
+import uji_pencocokan as uji
 
 FOLDER_PROYEK = Path(__file__).resolve().parent.parent
 FOLDER_HASIL = FOLDER_PROYEK / "hasil"
@@ -37,24 +37,33 @@ MODEL_LATIH = ["resnet50", "vgg16"]
 MODEL_COCOK = ["resnet50", "vgg16", "gabungan"]
 
 
+# Membaca hasil/<model>_riwayat.csv (loss dan akurasi tiap epoch) menjadi array.
 def baca_riwayat(nama):
     with open(FOLDER_HASIL / f"{nama}_riwayat.csv") as f:
         baris = list(csv.DictReader(f))
 
     return {kolom: np.array([float(b[kolom]) for b in baris]) for kolom in baris[0]}
+    # baca_riwayat("resnet50"):
+    #   {"epoch": [1, 2, ..., 15], "loss": [5.2119, 4.0541, ...],
+    #    "akurasi_latih": [0.0894, ...], "akurasi_validasi": [0.0911, ...]}
 
 
+# Membaca berkas JSON di folder hasil/.
 def baca_json(nama_file):
     return json.loads((FOLDER_HASIL / nama_file).read_text())
+    # baca_json("resnet50_hasil.json"): {"akurasi_uji": 0.9336, "epoch": ..., ...}
 
 
+# Menyimpan satu grafik ke hasil/grafik/ lalu mencetak nama berkasnya.
 def simpan(fig, nama_file):
     fig.tight_layout()
     fig.savefig(FOLDER_GRAFIK / nama_file, dpi=150)
     plt.close(fig)
     print(f"  {nama_file}")
+    # Berkas hasil/grafik/01_loss.png tersimpan, layar menampilkan "  01_loss.png"
 
 
+# Membuat grafik loss per epoch (ResNet50 dan VGG16).
 def grafik_loss():
     fig, ax = plt.subplots(figsize=(8, 4.5))
 
@@ -67,8 +76,10 @@ def grafik_loss():
     ax.grid(alpha=0.3)
     ax.legend()
     simpan(fig, "01_loss.png")
+    # Gambar hasil/grafik/01_loss.png (dua garis loss yang turun lalu mendatar)
 
 
+# Membuat grafik akurasi latih vs validasi per epoch, epoch yang disimpan dilingkari.
 def grafik_akurasi_epoch():
     fig, semua_ax = plt.subplots(1, 2, figsize=(11, 4.5), sharey=True)
 
@@ -100,8 +111,10 @@ def grafik_akurasi_epoch():
     semua_ax[0].set_ylabel("Akurasi (%)")
     fig.suptitle("Akurasi latih vs validasi per epoch")
     simpan(fig, "02_akurasi_per_epoch.png")
+    # Gambar hasil/grafik/02_akurasi_per_epoch.png (lingkaran hitam di epoch 14)
 
 
+# Membuat grafik batang akurasi klasifikasi pada data uji (ResNet50 vs VGG16).
 def grafik_akurasi_uji():
     nilai = [100 * baca_json(f"{nama}_hasil.json")["akurasi_uji"] for nama in MODEL_LATIH]
 
@@ -115,8 +128,10 @@ def grafik_akurasi_uji():
     ax.set_ylim(0, 105)
     ax.grid(axis="y", alpha=0.3)
     simpan(fig, "03_akurasi_uji.png")
+    # Gambar hasil/grafik/03_akurasi_uji.png (batang 93,4% dan 89,0%)
 
 
+# Menghitung ulang jarak asli dan palsu pada data uji untuk tiga model (±2 menit).
 def hitung_jarak_uji():
     """Jarak asli dan palsu data uji untuk setiap model, seperti di uji_pencocokan.py."""
     emb = {}
@@ -154,8 +169,11 @@ def hitung_jarak_uji():
         hasil[nama] = (np.array(asli), np.array(palsu))
 
     return hasil
+    # Jarak asli: 527 angka, jarak palsu: 55.335 angka per model:
+    #   {"resnet50": (array asli, array palsu), "vgg16": (...), "gabungan": (...)}
 
 
+# Membuat grafik sebaran jarak tangan sendiri vs orang lain, lengkap dengan garis batas.
 def grafik_jarak(jarak):
     fig, semua_ax = plt.subplots(1, 3, figsize=(15, 4.5), sharey=True)
     tepi = np.linspace(0, 1.2, 61)
@@ -190,8 +208,10 @@ def grafik_jarak(jarak):
     semua_ax[0].set_ylabel("Proporsi pasangan")
     fig.suptitle("Sebaran jarak pada data uji: tangan sendiri vs orang lain")
     simpan(fig, "05_sebaran_jarak.png")
+    # Gambar hasil/grafik/05_sebaran_jarak.png (dua gunung jarak, satu garis batas)
 
 
+# Membuat grafik FAR dan FRR untuk setiap batas jarak; titik hitam = EER.
 def grafik_far_frr(jarak):
     fig, semua_ax = plt.subplots(1, 3, figsize=(15, 4.5), sharey=True)
     calon = np.linspace(0, 1, 1001)
@@ -215,8 +235,10 @@ def grafik_far_frr(jarak):
     semua_ax[0].set_ylabel("Persen (%)")
     fig.suptitle("FAR dan FRR untuk setiap batas (data uji)")
     simpan(fig, "06_far_frr.png")
+    # Gambar hasil/grafik/06_far_frr.png (EER 4,4% / 2,5% / 1,7%)
 
 
+# Membuat grafik batang EER dan Rank-1 untuk tiga model dari hasil/pencocokan_*.json.
 def grafik_pencocokan():
     data = {nama: baca_json(f"pencocokan_{nama}.json")["uji"] for nama in MODEL_COCOK}
     x = np.arange(len(MODEL_COCOK))
@@ -238,8 +260,10 @@ def grafik_pencocokan():
 
     fig.suptitle("Hasil pencocokan pada data uji")
     simpan(fig, "04_pencocokan.png")
+    # Gambar hasil/grafik/04_pencocokan.png (Gabungan: EER 1,7%, Rank-1 95,5%)
 
 
+# Membuat keenam grafik di hasil/grafik/.
 def main():
     FOLDER_GRAFIK.mkdir(parents=True, exist_ok=True)
     print(f"Grafik disimpan di {FOLDER_GRAFIK}")
@@ -252,6 +276,16 @@ def main():
     jarak = hitung_jarak_uji()
     grafik_jarak(jarak)
     grafik_far_frr(jarak)
+    # Dicetak ke layar:
+    #   Grafik disimpan di ...\hasil\grafik
+    #     01_loss.png
+    #     02_akurasi_per_epoch.png
+    #     03_akurasi_uji.png
+    #     04_pencocokan.png
+    #     menghitung embedding resnet50...
+    #     menghitung embedding vgg16...
+    #     05_sebaran_jarak.png
+    #     06_far_frr.png
 
 
 if __name__ == "__main__":

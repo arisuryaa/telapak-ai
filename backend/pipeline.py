@@ -11,6 +11,7 @@ import palm
 from validation import cek_kualitas_roi, jari_terbuka, menghadap_kamera, sisi_dari_label
 
 
+# Mengubah teks base64 dari browser menjadi foto (array angka).
 def baca_foto(data_url):
     """Data URL base64 dari browser -> gambar BGR. None kalau rusak."""
     try:
@@ -19,8 +20,11 @@ def baca_foto(data_url):
         return None
 
     return cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+    # array foto berbentuk (1200, 1600, 3), urutan warna BGR
+    # None  kalau teksnya bukan gambar base64 yang valid
 
 
+# Memproses satu foto lewat semua gerbang (tangan, jari, telapak, ROI, kualitas), lalu membuat embedding.
 def proses_foto(foto, nama_model):
     """Berhenti di cek pertama yang gagal; alasannya ada di hasil["gagal"]."""
     hasil = {
@@ -77,3 +81,7 @@ def proses_foto(foto, nama_model):
     hasil["waktu_model_ms"] = round(1000 * (time.perf_counter() - mulai), 1)
 
     return hasil
+    # berhasil: {"foto": ..., "titik": 21 titik, "sisi": "kiri", "roi": {...}, "model": "resnet50",
+    #           "embedding": [2048 angka], "waktu_model_ms": 12.7, "gagal": None}
+    # gagal:    "gagal" berisi alasan ("Tangan tidak terdeteksi", "Buka semua jari", ...);
+    #           bagian yang belum sempat dikerjakan tetap None

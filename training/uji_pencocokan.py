@@ -24,9 +24,10 @@ FOLDER_HASIL = FOLDER_PROYEK / "hasil"
 JUMLAH_DAFTAR = 8  # sama dengan jumlah sampel saat mendaftar di aplikasi
 
 sys.path.insert(0, str(FOLDER_PROYEK / "backend"))
-import model  # noqa: E402
+import model
 
 
+# Mengubah foto di satu folder (latih/validasi/uji) menjadi embedding, per kelas.
 def embedding_folder(kelompok, nama_model, maks=None):
     """{class: matriks embedding [n, D]} untuk data/split/<kelompok>."""
     hasil = {}
@@ -37,8 +38,13 @@ def embedding_folder(kelompok, nama_model, maks=None):
         hasil[folder.name] = np.array([model.buat_embedding(r, nama_model) for r in roi])
 
     return hasil
+    # embedding_folder("latih", "resnet50", maks=8) menghasilkan (212 kelas):
+    #   {"0000023_kanan": array berbentuk (8, 2048),
+    #    "0000023_kiri":  array berbentuk (8, 2048), ...}
 
 
+# Menghitung jarak setiap foto scan ke setiap tangan terdaftar
+# (per tangan diambil sampel yang paling dekat).
 def jarak_ke_semua_tangan(scan, terdaftar):
     """Matriks jarak [scan, tangan]: jarak ke sampel terdekat tiap tangan."""
     nama = list(terdaftar)
@@ -46,8 +52,14 @@ def jarak_ke_semua_tangan(scan, terdaftar):
     jarak = np.stack([1 - (scan @ terdaftar[n].T).max(axis=1) for n in nama], axis=1)
 
     return jarak, nama
+    # 2 foto scan, 2 tangan terdaftar (baris = foto scan, kolom = tangan):
+    #   jarak = [[0.0, 1.0],
+    #            [1.0, 0.0]]
+    #   nama  = ["A_kanan", "B_kanan"]
 
 
+# Men-scan semua foto satu kelompok (validasi/uji), lalu mengumpulkan jarak ASLI
+# (ke tangan sendiri) dan jarak PALSU (ke tangan orang lain).
 def ukur(kelompok, terdaftar, nama_model):
     """Jarak asli (tangan sendiri), palsu (orang lain), dan kiri-vs-kanan orang yang sama."""
     asli, palsu, sisi_lain, benar_rank1, total = [], [], [], 0, 0
@@ -70,8 +82,14 @@ def ukur(kelompok, terdaftar, nama_model):
             sisi_lain += list(1 - (scan @ terdaftar[sisi_lawan].T).max(axis=1))
 
     return np.array(asli), np.array(palsu), np.array(sisi_lain), benar_rank1 / total
+    # Untuk "uji", model Gabungan:
+    #   asli      = 527 angka jarak (rata-rata 0.109)
+    #   palsu     = 55.335 angka jarak (rata-rata 0.658)
+    #   sisi_lain = jarak tangan kiri vs kanan orang yang sama (rata-rata 0.683)
+    #   rank1     = 0.9545  (95,45% scan: tangan terdekatnya memang benar)
 
 
+# Mencari batas jarak yang membuat FAR sama dengan FRR (titik EER).
 def eer(asli, palsu):
     """Cari batas 0..1 yang FAR-nya paling dekat dengan FRR. Kembalikan (eer, batas)."""
     calon = []
@@ -84,8 +102,11 @@ def eer(asli, palsu):
     _, nilai_eer, batas = min(calon)
 
     return float(nilai_eer), batas
+    # Gabungan, data validasi: (0.0076, 0.391)
+    #   artinya EER 0,76% tercapai pada batas jarak 0,391
 
 
+# Merangkum jarak asli/palsu menjadi angka-angka hasil (FAR, FRR, rata-rata, dll).
 def ringkas(asli, palsu, sisi_lain, rank1, batas):
     return {
         "rank1": round(rank1, 4),
@@ -98,8 +119,15 @@ def ringkas(asli, palsu, sisi_lain, rank1, batas):
         "jumlah_pasangan_asli": int(len(asli)),
         "jumlah_pasangan_palsu": int(len(palsu)),
     }
+    # Gabungan, data uji:
+    #   {"rank1": 0.9545, "far_pada_batas": 0.0097, "frr_pada_batas": 0.0228,
+    #    "jarak_asli_rata": 0.109, "jarak_palsu_rata": 0.658,
+    #    "jarak_kiri_vs_kanan_rata": 0.683, "kiri_vs_kanan_lolos_batas": 0.0,
+    #    "jumlah_pasangan_asli": 527, "jumlah_pasangan_palsu": 55335}
 
 
+# Meniru aplikasi. "Mendaftarkan" 8 foto latih per tangan, men-scan foto validasi untuk
+# memilih batas, lalu men-scan foto uji untuk nilai akhir. Hasilnya disimpan ke file JSON.
 def main():
     parser = argparse.ArgumentParser(description="Ukur pencocokan embedding.")
     parser.add_argument("--model", choices=model.SEMUA_MODEL, default="resnet50")
@@ -126,6 +154,10 @@ def main():
         json.dump(hasil, f, indent=2)
 
     print(json.dumps(hasil, indent=2))
+    # Model Gabungan: file hasil/pencocokan_gabungan.json, isinya
+    #   {"model": "gabungan", "batas_dari_validasi": 0.391,
+    #    "validasi": {"eer": 0.0076, "rank1": 0.9886, ...},
+    #    "uji":      {"eer": 0.0173, "rank1": 0.9545, ...}}
 
 
 if __name__ == "__main__":

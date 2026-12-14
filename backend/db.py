@@ -46,6 +46,7 @@ class Tangan(Base):
     orang: Mapped[Orang] = relationship(back_populates="tangan")
 
 
+# Menyambung ke database; database dan tabel dibuat otomatis kalau belum ada.
 def buat_engine(url):
     """Hubungkan ke database; database dan tabel dibuat kalau belum ada."""
     u = make_url(url)
@@ -65,24 +66,31 @@ def buat_engine(url):
         ) from e
 
     return engine
+    # engine yang siap dipakai Session
+    # kalau MySQL mati: DatabaseTidakTersedia("MySQL tidak bisa dihubungi di localhost:3306. ...")
 
 
+# Menambah satu orang baru.
 def tambah_orang(s, nama, umur, status):
     orang = Orang(nama=nama, umur=umur, status=status)
     s.add(orang)
     s.flush()  # supaya orang.id langsung terisi
 
     return orang
+    # objek Orang dengan id sudah terisi, mis. Orang(id=1, nama="Ani", umur=21, status="mahasiswa")
 
 
+# Mencari satu tangan (orang, sisi, model) di database.
 def cari_tangan(s, orang_id, sisi, model):
     return s.scalar(
         select(Tangan).where(
             Tangan.orang_id == orang_id, Tangan.sisi == sisi, Tangan.model == model
         )
     )
+    # objek Tangan kalau sudah terdaftar;  None kalau belum
 
 
+# Menyimpan 8 embedding satu tangan; kalau sudah ada, embedding lamanya diganti.
 def simpan_tangan(s, orang_id, sisi, embedding, model):
     """Simpan embedding satu tangan; kalau sudah ada, diganti."""
     tangan = cari_tangan(s, orang_id, sisi, model)
@@ -92,8 +100,10 @@ def simpan_tangan(s, orang_id, sisi, embedding, model):
         s.add(tangan)
 
     tangan.embedding = embedding
+    # tidak mengembalikan apa-apa; baru permanen setelah s.commit()
 
 
+# Mengambil semua tangan terdaftar untuk satu model (dipakai saat scan).
 def semua_tangan(s, model):
     """Semua tangan terdaftar untuk satu model."""
     baris = s.scalars(select(Tangan).where(Tangan.model == model))
@@ -108,8 +118,11 @@ def semua_tangan(s, model):
         }
         for t in baris
     ]
+    # [{"tangan_id": 1, "orang_id": 1, "nama": "Ani", "sisi": "kanan",
+    #   "embedding": [[...], [...], ... 8 daftar angka]}, ...]
 
 
+# Mengubah satu objek Orang menjadi dict yang siap dikirim sebagai JSON.
 def orang_ke_dict(orang):
     return {
         "id": orang.id,
@@ -119,18 +132,25 @@ def orang_ke_dict(orang):
         "tangan": [{"sisi": t.sisi, "model": t.model} for t in orang.tangan],
         "dibuat_pada": orang.dibuat_pada.isoformat(),
     }
+    # {"id": 1, "nama": "Ani", "umur": 21, "status": "mahasiswa",
+    #  "tangan": [{"sisi": "kanan", "model": "resnet50"}], "dibuat_pada": "2026-12-14T16:18:48"}
 
 
+# Mengambil semua orang terdaftar, urut nama.
 def daftar_orang(s):
     return [orang_ke_dict(o) for o in s.scalars(select(Orang).order_by(Orang.nama))]
+    # [{"id": 1, "nama": "Ani", ...}, {"id": 2, "nama": "Budi", ...}]   atau [] kalau belum ada
 
 
+# Mengambil satu orang berdasarkan id.
 def ambil_orang(s, orang_id):
     orang = s.get(Orang, orang_id)
 
     return None if orang is None else orang_ke_dict(orang)
+    # dict satu orang (seperti orang_ke_dict)  atau  None kalau id tidak ada
 
 
+# Menghapus satu orang beserta tangannya.
 def hapus_orang(s, orang_id):
     """False kalau orangnya tidak ada."""
     orang = s.get(Orang, orang_id)
@@ -141,8 +161,10 @@ def hapus_orang(s, orang_id):
     s.delete(orang)
 
     return True
+    # True (orang dan tangannya dihapus)  atau  False (id tidak ada)
 
 
+# Menghapus semua orang beserta tangannya.
 def hapus_semua(s):
     """Kembalikan jumlah orang yang dihapus."""
     semua = s.scalars(select(Orang)).all()
@@ -151,3 +173,4 @@ def hapus_semua(s):
         s.delete(orang)
 
     return len(semua)
+    # jumlah orang yang dihapus, mis. 2   (0 kalau sudah kosong)

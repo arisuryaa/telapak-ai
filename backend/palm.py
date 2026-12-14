@@ -1,22 +1,23 @@
 """Deteksi tangan dan potong ROI telapak."""
 
+from typing import Any
+
 import cv2
-import mediapipe as mp
+from mediapipe.python.solutions import hands as mp_hands
 import numpy as np
 
 UKURAN_ROI = 128  # piksel
 LEBAR_TELAPAK_MIN = 40  # piksel; lebih kecil = tangan terlalu jauh
 BAGIAN_LUAR_MAKS = 0.01  # maks. 1% isi ROI boleh berasal dari luar foto
 
-_hands = mp.solutions.hands.Hands(
-    static_image_mode=True, max_num_hands=1, min_detection_confidence=0.6
-)
+_hands = mp_hands.Hands(static_image_mode=True, max_num_hands=1, min_detection_confidence=0.6)
 _CLAHE = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(4, 4))
 
 
+# Menjalankan MediaPipe pada foto untuk menemukan 21 titik tangan dan label tangan kiri/kanan.
 def deteksi_tangan(foto):
     """Kembalikan (21 titik tangan, "Left"/"Right"), atau None kalau tidak ada tangan."""
-    hasil = _hands.process(cv2.cvtColor(foto, cv2.COLOR_BGR2RGB))
+    hasil: Any = _hands.process(cv2.cvtColor(foto, cv2.COLOR_BGR2RGB))  # atribut MediaPipe dinamis
     if not hasil.multi_hand_landmarks:
         return None
 
@@ -24,13 +25,20 @@ def deteksi_tangan(foto):
     label = hasil.multi_handedness[0].classification[0].label
 
     return titik, label
+    # (21 titik, "Right")   titik[8].x = 0.597 dan titik[8].y = 0.795 (pecahan 0-1)
+    #                       "Right" dari MediaPipe berarti tangan KIRI (lihat sisi_dari_label)
+    # None                  kalau tidak ada tangan di foto
 
 
+# Mengubah koordinat satu titik MediaPipe (pecahan 0-1) menjadi piksel pada foto.
 def ke_piksel(titik, nomor, lebar, tinggi):
     """Titik MediaPipe (0..1) -> [x, y] piksel."""
     return np.array([titik[nomor].x * lebar, titik[nomor].y * tinggi])
+    # titik 8 dengan x = 0,5 dan y = 0,25 pada foto 1600 x 1200  ->  array([800., 300.])
 
 
+# Memutar foto agar garis pangkal jari mendatar, memotong kotak telapak, lalu mengubahnya
+# menjadi ROI abu-abu 128x128.
 def potong_roi(foto, titik):
     """Potong ROI telapak 128x128 abu-abu.
 
@@ -89,8 +97,13 @@ def potong_roi(foto, titik):
         "garis": [(int(x), int(y)) for x, y in garis],
         "sudut": sudut,
     }
+    # {"roi": array 128x128 abu-abu, "potongan": potongan berwarna, "foto_lurus": foto yang diputar,
+    #  "kotak": (577, 487, 948, 858), "garis": [(577, 431), (948, 431)], "sudut": -169.0}
+    # None  kalau tangan terlalu kecil atau kotak ROI keluar dari foto
 
 
+# Menaikkan kontras lokal ROI dengan CLAHE (hanya dipakai untuk mengecek ketajaman).
 def pertegas_kontras(roi):
     """CLAHE: ratakan kontras per kotak kecil (dipakai cek ketajaman ROI)."""
     return _CLAHE.apply(roi)
+    # array 128x128 (uint8) dengan kontras lokal yang lebih tegas
