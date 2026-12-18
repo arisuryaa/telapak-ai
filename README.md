@@ -1,4 +1,4 @@
-   # Telapak AI
+# Telapak AI
 
 Aplikasi web untuk **mengenali seseorang dari telapak tangannya** lewat webcam.
 
@@ -226,6 +226,29 @@ Dibuat dengan [training/analisis.py](training/analisis.py), disimpan di [hasil/g
 | [Sebaran jarak](hasil/grafik/05_sebaran_jarak.png)                 | Tangan sendiri berkumpul di jarak kecil, orang lain di jarak besar. Garis putus-putus = batas.                    |
 | [FAR dan FRR](hasil/grafik/06_far_frr.png)                         | Menaikkan batas menurunkan FRR tetapi menaikkan FAR. Titik hitam = EER.                                           |
 
+### Perbandingan model
+
+[training/bandingkan_model.py](training/bandingkan_model.py) mencetak ke terminal:
+
+1. **Tabel layer** ResNet50 dan VGG16 untuk satu citra 128×128×3: nama layer, bentuk output
+   (tinggi×lebar×saluran), dan jumlah parameter tiap layer.
+2. **Tabel perbandingan** ResNet50, VGG16, dan Gabungan: parameter, ukuran file, total waktu latih,
+   waktu latih per epoch, waktu proses satu citra, akurasi, EER, dan Rank-1.
+3. **Analisis singkat** yang disusun dari angka-angka itu.
+
+Angka training dan pencocokan dibaca dari [hasil/](hasil/), waktu proses diukur langsung.
+
+| Model        | Parameter   | Ukuran file | Total waktu latih | Waktu latih per epoch |
+| ------------ | ----------- | ----------- | ----------------- | --------------------- |
+| ResNet50     | 23.942.420  | 96,1 MB     | 7,5 menit         | 30,0 detik            |
+| VGG16        | 135.129.108 | 540,5 MB    | 25,4 menit        | 101,4 detik           |
+| **Gabungan** | 159.071.528 | 636,6 MB    | 32,8 menit        | 131,4 detik           |
+
+Gabungan tidak dilatih sendiri, jadi angkanya jumlah ResNet50 dan VGG16. Waktu proses satu citra
+bergantung pada komputer (di RTX 3050: ResNet50 ±11 ms, VGG16 ±8 ms, Gabungan ±19 ms). Waktu
+ini tidak searah dengan jumlah perhitungan, karena ResNet50 punya banyak layer kecil yang jalan
+berurutan.
+
 ### Kesimpulan
 
 - **ResNet50** paling akurat menebak class dan paling ringan.
@@ -262,6 +285,7 @@ telapak-ai/
 │   ├── bagi_dataset.py       data/dataset → data/split/{latih,validasi,uji}/
 │   ├── latih.py              melatih ResNet50 atau VGG16
 │   ├── uji_pencocokan.py     mengukur EER dan memilih batas
+│   ├── bandingkan_model.py   mencetak layer, parameter, waktu, dan akurasi tiap model
 │   └── analisis.py           membuat grafik ke hasil/grafik/
 ├── hasil/                    angka dan grafik hasil training dan pengujian (ikut git)
 ├── data/                     dataset (TIDAK ikut git, terlalu besar)
@@ -360,6 +384,14 @@ Untuk grafik analisis (opsional):
 ```bash
 .venv\Scripts\python training\uji_pencocokan.py --model resnet50  # juga untuk vgg16
 .venv\Scripts\python training\analisis.py                         # ±2 menit, hasil: hasil/grafik/
+```
+
+Untuk mencetak tabel layer dan perbandingan model ke terminal (butuh hasil di atas):
+
+```bash
+.venv\Scripts\python training\bandingkan_model.py              # lengkap: semua layer + perbandingan
+.venv\Scripts\python training\bandingkan_model.py --ringkas    # layer Conv, Linear, dan pooling saja
+.venv\Scripts\python training\bandingkan_model.py --tanpa-layer  # hanya tabel perbandingan
 ```
 
 Hasil angkanya tersimpan di `hasil/`. Perintah `uji_pencocokan.py` juga bisa dijalankan dengan
