@@ -1,0 +1,9 @@
+{
+  "model": "resnet50",
+  "jumlah_class": 212,
+  "akurasi_validasi_terbaik": 0.9829,
+  "akurasi_uji": 0.9336,
+  "waktu_latih_detik": 449.3,
+  "jumlah_bobot": 23942420,
+  "ukuran_file_mb": 96.1
+}

@@ -1,9 +1,14 @@
 {
   "model": "vgg16",
   "jumlah_class": 212,
-  "akurasi_validasi_terbaik": 0.9412,
-  "akurasi_uji": 0.8899,
-  "waktu_latih_detik": 1521.5,
+  "akurasi_validasi_terbaik": 0.9564,
+  "akurasi_uji": 0.9032,
+  "waktu_latih_detik": 773.3,
+  "epoch_maksimal": 30,
+  "epoch_dijalankan": 16,
+  "epoch_terbaik": 11,
+  "sabar": 5,
+  "berhenti_lebih_awal": true,
   "jumlah_bobot": 135129108,
   "ukuran_file_mb": 540.5
 }

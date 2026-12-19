@@ -48,6 +48,20 @@ def baca_riwayat(nama):
     #    "akurasi_latih": [0.0894, ...], "akurasi_validasi": [0.0911, ...]}
 
 
+# Membaca riwayat training sebelum early stopping (hasil/tanpa_early_stopping/) kalau ada.
+def baca_riwayat_lama(nama):
+    berkas = FOLDER_HASIL / "tanpa_early_stopping" / f"{nama}_riwayat.csv"
+
+    if not berkas.exists():
+        return None
+
+    with open(berkas) as f:
+        baris = list(csv.DictReader(f))
+
+    return {kolom: np.array([float(b[kolom]) for b in baris]) for kolom in baris[0]}
+    # Bentuknya sama dengan baca_riwayat(); None kalau folder pembanding tidak ada
+
+
 # Membaca berkas JSON di folder hasil/.
 def baca_json(nama_file):
     return json.loads((FOLDER_HASIL / nama_file).read_text())
@@ -67,12 +81,15 @@ def simpan(fig, nama_file):
 def grafik_loss():
     fig, ax = plt.subplots(figsize=(8, 4.5))
 
+    maks = 1
+
     for nama in MODEL_LATIH:
         r = baca_riwayat(nama)
+        maks = max(maks, int(r["epoch"].max()))
         ax.plot(r["epoch"], r["loss"], marker="o", color=WARNA[nama], label=NAMA[nama])
 
     ax.set(title="Loss training per epoch", xlabel="Epoch", ylabel="Loss (makin kecil makin baik)")
-    ax.set_xticks(range(1, 16))
+    ax.set_xticks(range(1, maks + 1, 1 if maks <= 15 else 2))
     ax.grid(alpha=0.3)
     ax.legend()
     simpan(fig, "01_loss.png")
@@ -104,7 +121,7 @@ def grafik_akurasi_epoch():
         )
 
         ax.set(title=NAMA[nama], xlabel="Epoch")
-        ax.set_xticks(range(1, 16, 2))
+        ax.set_xticks(range(1, int(r["epoch"].max()) + 1, 2))
         ax.grid(alpha=0.3)
         ax.legend(loc="lower right")
 
@@ -112,6 +129,78 @@ def grafik_akurasi_epoch():
     fig.suptitle("Akurasi latih vs validasi per epoch")
     simpan(fig, "02_akurasi_per_epoch.png")
     # Gambar hasil/grafik/02_akurasi_per_epoch.png (lingkaran hitam di epoch 14)
+
+
+# Membuat grafik early stopping: akurasi validasi per epoch, tanpa vs dengan early stopping.
+def grafik_early_stopping():
+    fig, semua_ax = plt.subplots(1, 2, figsize=(12, 4.8), sharey=True)
+
+    for ax, nama in zip(semua_ax, MODEL_LATIH):
+        baru = baca_riwayat(nama)
+        hasil = baca_json(f"{nama}_hasil.json")
+        lama = baca_riwayat_lama(nama)
+
+        if lama is not None:
+            ax.plot(
+                lama["epoch"],
+                100 * lama["akurasi_validasi"],
+                color="#9ca3af",
+                linestyle="--",
+                marker="o",
+                markersize=4,
+                label="Sebelumnya: 15 epoch, tanpa early stopping",
+            )
+
+        ax.plot(
+            baru["epoch"],
+            100 * baru["akurasi_validasi"],
+            marker="o",
+            color=WARNA[nama],
+            label=f"Dengan early stopping (sabar {hasil['sabar']})",
+        )
+
+        terbaik = int(np.argmax(baru["akurasi_validasi"]))
+        ax.scatter(
+            baru["epoch"][terbaik],
+            100 * baru["akurasi_validasi"][terbaik],
+            s=180,
+            facecolors="none",
+            edgecolors="black",
+            linewidths=2,
+            zorder=3,
+            label=f"Disimpan (epoch {terbaik + 1})",
+        )
+
+        dijalankan = int(baru["epoch"].max())
+        if hasil["berhenti_lebih_awal"]:
+            ax.axvline(
+                dijalankan,
+                color="#dc2626",
+                linestyle=":",
+                linewidth=2,
+                label=f"Berhenti di epoch {dijalankan} (batas {hasil['epoch_maksimal']})",
+            )
+            ax.axvspan(terbaik + 1, dijalankan, color="#dc2626", alpha=0.07)
+        else:
+            ax.text(
+                0.02,
+                0.04,
+                f"Tidak berhenti lebih awal: {dijalankan} dari {hasil['epoch_maksimal']} epoch",
+                transform=ax.transAxes,
+                fontsize=9,
+                color="#374151",
+            )
+
+        ax.set(xlabel="Epoch")
+        ax.set_title(NAMA[nama])
+        ax.set_xticks(range(1, max(dijalankan, 15) + 1, 2))
+        ax.grid(alpha=0.3)
+        ax.legend(loc="lower right", fontsize=8)
+
+    semua_ax[0].set_ylabel("Akurasi validasi (%)")
+    fig.suptitle("Early stopping: akurasi validasi per epoch")
+    simpan(fig, "07_early_stopping.png")
+    # Gambar hasil/grafik/07_early_stopping.png (garis abu-abu = training lama, berwarna = baru)
 
 
 # Membuat grafik batang akurasi klasifikasi pada data uji (ResNet50 vs VGG16).
@@ -263,13 +352,14 @@ def grafik_pencocokan():
     # Gambar hasil/grafik/04_pencocokan.png (Gabungan: EER 1,7%, Rank-1 95,5%)
 
 
-# Membuat keenam grafik di hasil/grafik/.
+# Membuat ketujuh grafik di hasil/grafik/.
 def main():
     FOLDER_GRAFIK.mkdir(parents=True, exist_ok=True)
     print(f"Grafik disimpan di {FOLDER_GRAFIK}")
 
     grafik_loss()
     grafik_akurasi_epoch()
+    grafik_early_stopping()
     grafik_akurasi_uji()
     grafik_pencocokan()
 
@@ -280,6 +370,7 @@ def main():
     #   Grafik disimpan di ...\hasil\grafik
     #     01_loss.png
     #     02_akurasi_per_epoch.png
+    #     07_early_stopping.png
     #     03_akurasi_uji.png
     #     04_pencocokan.png
     #     menghitung embedding resnet50...

@@ -119,8 +119,8 @@ Batas bawaan tiap model (bisa digeser dengan slider di halaman Scan):
 | Model    | Batas dari data validasi (titik EER) | Batas bawaan di aplikasi |
 | -------- | ------------------------------------ | ------------------------ |
 | Gabungan | 0,39                                 | **0,42**                 |
-| ResNet50 | 0,42                                 | **0,45**                 |
-| VGG16    | 0,32                                 | **0,35**                 |
+| ResNet50 | 0,41                                 | **0,44**                 |
+| VGG16    | 0,29                                 | **0,32**                 |
 
 Batas di aplikasi sedikit lebih longgar karena foto webcam berbeda dengan foto dataset.
 
@@ -172,8 +172,11 @@ palsu.
   diganti supaya menebak 212 class telapak. Ini disebut **fine-tuning**.
 - Setiap foto latih diubah sedikit secara acak (diputar ±10°, digeser, kecerahan dan kontras ±30%)
   supaya model tidak menghafal. Ini disebut **augmentasi**.
-- 15 epoch, batch 32, optimizer AdamW, learning rate 0,0001.
+- Maksimal 30 epoch (`--epoch 30`), batch 32, optimizer AdamW, learning rate 0,0001.
 - Setiap epoch diuji dengan data validasi; epoch terbaik disimpan ke `model/<model>.pt`.
+- **Early stopping:** training berhenti lebih awal kalau akurasi validasi tidak naik selama 5 epoch
+  berturut-turut (`--sabar 5`, bawaan). Bobot yang dipakai tetap dari epoch terbaik. Pakai
+  `--sabar 0` untuk mematikannya. Hasilnya ada di [Early stopping](#early-stopping).
 
 Inti proses training, sama untuk setiap batch:
 
@@ -194,8 +197,8 @@ Semua angka diambil dari file di folder [hasil/](hasil/). Data uji: 527 foto dar
 
 | Model    | Akurasi uji | Waktu training (RTX 3050) | Ukuran file |
 | -------- | ----------- | ------------------------- | ----------- |
-| ResNet50 | **93,4%**   | 7,5 menit                 | 96 MB       |
-| VGG16    | 89,0%       | 25,4 menit                | 540 MB      |
+| ResNet50 | 90,3%       | 7,2 menit                 | 96 MB       |
+| VGG16    | 90,3%       | 12,9 menit                | 540 MB      |
 
 ### Pencocokan seperti di aplikasi
 
@@ -204,13 +207,13 @@ dengan 8 foto latih, lalu foto uji di-scan.
 
 | Model        | EER uji (makin kecil makin baik) | Rank-1 uji |
 | ------------ | -------------------------------- | ---------- |
-| ResNet50     | 4,4%                             | 91,1%      |
-| VGG16        | 2,5%                             | 92,0%      |
-| **Gabungan** | **1,7%**                         | **95,5%**  |
+| ResNet50     | 4,4%                             | 88,6%      |
+| VGG16        | **2,3%**                         | 92,2%      |
+| **Gabungan** | 2,6%                             | **93,2%**  |
 
 - **EER**: tingkat kesalahan saat "orang lain diterima" sama besar dengan "pemilik ditolak".
 - **Rank-1**: persentase scan yang tangan terdekatnya memang tangan yang benar.
-- Jarak antara tangan kanan dan kiri **orang yang sama** rata-rata 0,68 pada model Gabungan, jauh di
+- Jarak antara tangan kanan dan kiri **orang yang sama** rata-rata 0,71 pada model Gabungan, jauh di
   atas batas. Artinya model benar-benar membedakan tangan kanan dan kiri.
 
 ### Grafik
@@ -221,10 +224,11 @@ Dibuat dengan [training/analisis.py](training/analisis.py), disimpan di [hasil/g
 | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
 | [Loss per epoch](hasil/grafik/01_loss.png)                         | Loss turun cepat sampai epoch 5, lalu mendatar: model sudah belajar.                                              |
 | [Akurasi latih vs validasi](hasil/grafik/02_akurasi_per_epoch.png) | Lingkaran = epoch yang disimpan (validasi tertinggi). Selisih latih dan validasi kecil = tidak overfitting parah. |
-| [Akurasi uji](hasil/grafik/03_akurasi_uji.png)                     | ResNet50 lebih tinggi dari VGG16 untuk menebak class.                                                             |
-| [Pencocokan](hasil/grafik/04_pencocokan.png)                       | Gabungan: EER paling kecil dan Rank-1 paling besar.                                                               |
+| [Akurasi uji](hasil/grafik/03_akurasi_uji.png)                     | ResNet50 dan VGG16 sama-sama 90,3% untuk menebak class.                                                           |
+| [Pencocokan](hasil/grafik/04_pencocokan.png)                       | VGG16: EER paling kecil. Gabungan: Rank-1 paling besar.                                                           |
 | [Sebaran jarak](hasil/grafik/05_sebaran_jarak.png)                 | Tangan sendiri berkumpul di jarak kecil, orang lain di jarak besar. Garis putus-putus = batas.                    |
 | [FAR dan FRR](hasil/grafik/06_far_frr.png)                         | Menaikkan batas menurunkan FRR tetapi menaikkan FAR. Titik hitam = EER.                                           |
+| [Early stopping](hasil/grafik/07_early_stopping.png)               | Garis putus-putus = training lama (15 epoch). Garis warna = training baru. Garis merah = epoch berhenti.          |
 
 ### Perbandingan model
 
@@ -234,26 +238,62 @@ Dibuat dengan [training/analisis.py](training/analisis.py), disimpan di [hasil/g
    (tinggi×lebar×saluran), dan jumlah parameter tiap layer.
 2. **Tabel perbandingan** ResNet50, VGG16, dan Gabungan: parameter, ukuran file, total waktu latih,
    waktu latih per epoch, waktu proses satu citra, akurasi, EER, dan Rank-1.
-3. **Analisis singkat** yang disusun dari angka-angka itu.
+3. **Tabel early stopping**: epoch, waktu latih, dan akurasi sebelum dan sesudah early stopping.
+4. **Analisis singkat** yang disusun dari angka-angka itu.
 
 Angka training dan pencocokan dibaca dari [hasil/](hasil/), waktu proses diukur langsung.
 
 | Model        | Parameter   | Ukuran file | Total waktu latih | Waktu latih per epoch |
 | ------------ | ----------- | ----------- | ----------------- | --------------------- |
-| ResNet50     | 23.942.420  | 96,1 MB     | 7,5 menit         | 30,0 detik            |
-| VGG16        | 135.129.108 | 540,5 MB    | 25,4 menit        | 101,4 detik           |
-| **Gabungan** | 159.071.528 | 636,6 MB    | 32,8 menit        | 131,4 detik           |
+| ResNet50     | 23.942.420  | 96,1 MB     | 7,2 menit         | 30,9 detik            |
+| VGG16        | 135.129.108 | 540,5 MB    | 12,9 menit        | 48,3 detik            |
+| **Gabungan** | 159.071.528 | 636,6 MB    | 20,1 menit        | 79,3 detik            |
 
 Gabungan tidak dilatih sendiri, jadi angkanya jumlah ResNet50 dan VGG16. Waktu proses satu citra
 bergantung pada komputer (di RTX 3050: ResNet50 ±11 ms, VGG16 ±8 ms, Gabungan ±19 ms). Waktu
 ini tidak searah dengan jumlah perhitungan, karena ResNet50 punya banyak layer kecil yang jalan
 berurutan.
 
+### Early stopping
+
+Training dijalankan dengan `--epoch 30 --sabar 5`: berhenti kalau akurasi validasi tidak naik selama
+5 epoch berturut-turut. Perbandingan dengan training sebelumnya (15 epoch tetap, tanpa early
+stopping, disimpan di [hasil/tanpa_early_stopping/](hasil/tanpa_early_stopping/)):
+
+|                          | ResNet50 tanpa | ResNet50 dengan | VGG16 tanpa | VGG16 dengan |
+| ------------------------ | -------------- | --------------- | ----------- | ------------ |
+| Epoch maksimal           | 15             | 30              | 15          | 30           |
+| Epoch dijalankan         | 15             | 14              | 15          | 16           |
+| Epoch terbaik (disimpan) | 14             | 9               | 14          | 11           |
+| Berhenti lebih awal      | tidak          | ya              | tidak       | ya           |
+| Akurasi validasi terbaik | 98,3%          | 97,7%           | 94,1%       | 95,6%        |
+| Akurasi uji              | 93,4%          | 90,3%           | 89,0%       | 90,3%        |
+
+Grafiknya: [hasil/grafik/07_early_stopping.png](hasil/grafik/07_early_stopping.png).
+
+- Kedua model **berhenti lebih awal**: ResNet50 di epoch 14 dan VGG16 di epoch 16. Setelah epoch
+  terbaik (9 dan 11), akurasi validasi tidak pernah naik lagi selama 5 epoch, jadi sisa epoch tidak
+  berguna dan dihemat.
+- Model yang dipakai tetap dari epoch terbaik, bukan dari epoch terakhir. Akurasi validasi epoch
+  terakhir lebih rendah (ResNet50 97,0%, VGG16 90,5%).
+- Akurasi uji ResNet50 turun dari 93,4% ke 90,3%, sedangkan VGG16 naik dari 89,0% ke 90,3%.
+  Perubahan ini belum tentu karena early stopping: training diulang dari awal, dan hasil tiap
+  training sedikit berbeda (komputasi GPU tidak persis sama tiap kali, terlihat dari akurasi epoch 1
+  yang sudah berbeda).
+- Waktu latih ResNet50 hampir sama (7,5 menit ke 7,2 menit), karena hanya 1 epoch yang dihemat.
+  Waktu latih VGG16 turun dari 25,4 menit ke 12,9 menit, tetapi hanya sebagian dari itu berasal dari
+  early stopping: waktu per epoch VGG16 juga turun dari 101 detik ke 48 detik karena kondisi
+  komputer (misalnya beban GPU atau suhu) kemungkinan berbeda saat dua training itu dijalankan. Waktu per epoch sebaiknya yang dibandingkan.
+- Dengan `--sabar 3`, VGG16 pada training lama akan berhenti di epoch 9 dengan validasi 91,1%,
+  padahal epoch 14 mencapai 94,1%. Karena akurasi validasi VGG16 naik turun, `sabar` yang terlalu
+  kecil berisiko menghentikan training terlalu cepat. Itu alasan bawaannya 5.
+
 ### Kesimpulan
 
-- **ResNet50** paling akurat menebak class dan paling ringan.
-- **VGG16** lebih baik untuk pencocokan, tetapi 5 kali lebih besar dan 3 kali lebih lama dilatih.
-- **Gabungan** paling akurat untuk pencocokan, dengan waktu proses ±18 ms per foto.
+- **ResNet50** paling ringan dan paling cepat dilatih, tetapi paling lemah untuk pencocokan.
+- **VGG16** EER paling kecil (2,3%), tetapi 5 kali lebih besar dan lebih lama dilatih.
+- **Gabungan** Rank-1 paling tinggi (93,2%), tetapi EER-nya sedikit di atas VGG16 (2,6%) dan ukuran,
+  waktu latih, serta waktu proses (±19 ms per foto) paling besar karena memakai dua model.
 
 ---
 

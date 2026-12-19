@@ -4,6 +4,9 @@ Jalankan dari folder proyek:
   .venv\\Scripts\\python training\\latih.py --model resnet50
   .venv\\Scripts\\python training\\latih.py --model vgg16
 
+Early stopping: training berhenti kalau akurasi validasi tidak naik selama --sabar epoch berturut-turut
+(bawaan 5). Pakai --sabar 0 untuk mematikannya (selalu latih penuh sampai --epoch).
+
 Hasil: model/<nama>.pt, hasil/<nama>_riwayat.csv, hasil/<nama>_hasil.json
 """
 
@@ -92,12 +95,34 @@ def hitung_akurasi(model, loader, perangkat):
     # 0.9336  (artinya 93,36% foto ditebak benar, contoh ResNet50 pada data uji)
 
 
-# Melatih model (15 epoch), menyimpan epoch terbaik, lalu menguji dengan data uji.
+# Early stopping: True kalau akurasi validasi tidak naik selama `sabar` epoch terakhir.
+def harus_berhenti(akurasi_validasi, sabar):
+    """Berhenti kalau `sabar` epoch terakhir tidak ada yang melampaui epoch terbaik sebelumnya."""
+    if sabar <= 0 or len(akurasi_validasi) <= sabar:
+        return False
+
+    terbaik_sebelumnya = max(akurasi_validasi[:-sabar])
+
+    return max(akurasi_validasi[-sabar:]) <= terbaik_sebelumnya
+    # harus_berhenti([0.90, 0.95, 0.94, 0.93, 0.95], sabar=3)  -> True  (3 epoch terakhir tidak > 0.95)
+    # harus_berhenti([0.90, 0.95, 0.94, 0.93, 0.96], sabar=3)  -> False (epoch terakhir naik)
+    # harus_berhenti([0.90, 0.95], sabar=3)                    -> False (belum cukup epoch)
+    # harus_berhenti([0.90, 0.95, 0.94, 0.93], sabar=0)        -> False (early stopping mati)
+
+
+# Melatih model (maksimal --epoch epoch, bisa berhenti lebih awal), menyimpan epoch terbaik,
+# lalu menguji dengan data uji.
 def main():
     # pilihan dari terminal, mis. python latih.py --model resnet50
     parser = argparse.ArgumentParser(description="Latih model pengenal telapak.")
     parser.add_argument("--model", choices=["resnet50", "vgg16"], required=True)
-    parser.add_argument("--epoch", type=int, default=15)
+    parser.add_argument("--epoch", type=int, default=15, help="jumlah epoch maksimal")
+    parser.add_argument(
+        "--sabar",
+        type=int,
+        default=5,
+        help="early stopping: berhenti kalau validasi tidak naik sekian epoch berturut-turut (0 = mati)",
+    )
     parser.add_argument("--batch", type=int, default=32)
     parser.add_argument("--lr", type=float, default=1e-4, help="learning rate")
     args = parser.parse_args()
@@ -131,7 +156,10 @@ def main():
     FOLDER_HASIL.mkdir(exist_ok=True)
     file_model = FOLDER_MODEL / f"{nama}.pt"
     riwayat = []
+    validasi_per_epoch = []  # akurasi validasi tiap epoch, bahan early stopping
     terbaik = -1.0
+    epoch_terbaik = 0
+    berhenti_awal = False
     mulai = time.time()
 
     # 3. Training
@@ -161,11 +189,13 @@ def main():
             "akurasi_validasi": round(akurasi_validasi, 4),
         }
         riwayat.append(baris)
+        validasi_per_epoch.append(akurasi_validasi)
 
         # Simpan hanya epoch dengan akurasi validasi terbaik (mencegah overfitting)
         disimpan = akurasi_validasi > terbaik
         if disimpan:
             terbaik = akurasi_validasi
+            epoch_terbaik = epoch
             simpan = {
                 "bobot": model.state_dict(),  # state_dict = semua bobot model
                 "class": data_latih.classes,
@@ -177,6 +207,15 @@ def main():
             f"epoch {epoch:2d}  loss {baris['loss']:.3f}  latih {100 * akurasi_latih:5.1f}%  "
             f"validasi {100 * akurasi_validasi:5.1f}%" + ("  <- disimpan" if disimpan else "")
         )
+
+        # Early stopping: validasi sudah lama tidak naik, jadi sisa epoch tidak perlu dijalankan
+        if harus_berhenti(validasi_per_epoch, args.sabar):
+            berhenti_awal = True
+            print(
+                f"Early stopping: validasi tidak naik selama {args.sabar} epoch, "
+                f"berhenti di epoch {epoch} (terbaik epoch {epoch_terbaik})."
+            )
+            break
 
     waktu_latih = time.time() - mulai
 
@@ -191,6 +230,11 @@ def main():
         "akurasi_validasi_terbaik": round(terbaik, 4),
         "akurasi_uji": round(akurasi_uji, 4),
         "waktu_latih_detik": round(waktu_latih, 1),
+        "epoch_maksimal": args.epoch,
+        "epoch_dijalankan": len(riwayat),
+        "epoch_terbaik": epoch_terbaik,
+        "sabar": args.sabar,
+        "berhenti_lebih_awal": berhenti_awal,
         "jumlah_bobot": sum(p.numel() for p in model.parameters()),  # numel = jumlah angka
         "ukuran_file_mb": round(file_model.stat().st_size / 1e6, 1),
     }

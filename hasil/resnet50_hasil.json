@@ -1,9 +1,14 @@
 {
   "model": "resnet50",
   "jumlah_class": 212,
-  "akurasi_validasi_terbaik": 0.9829,
-  "akurasi_uji": 0.9336,
-  "waktu_latih_detik": 449.3,
+  "akurasi_validasi_terbaik": 0.9772,
+  "akurasi_uji": 0.9032,
+  "waktu_latih_detik": 433.1,
+  "epoch_maksimal": 30,
+  "epoch_dijalankan": 14,
+  "epoch_terbaik": 9,
+  "sabar": 5,
+  "berhenti_lebih_awal": true,
   "jumlah_bobot": 23942420,
   "ukuran_file_mb": 96.1
 }
