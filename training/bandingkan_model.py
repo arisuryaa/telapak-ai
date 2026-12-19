@@ -307,6 +307,61 @@ def cetak_perbandingan(data):
     )
 
 
+# Mencetak perbandingan training tanpa dan dengan early stopping (butuh hasil/tanpa_early_stopping/).
+def cetak_early_stopping():
+    """Per model: epoch, waktu latih, dan akurasi sebelum dan sesudah early stopping."""
+    lama_dir = FOLDER_HASIL / "tanpa_early_stopping"
+    if not lama_dir.exists():
+        return
+
+    def baca(nama, folder):
+        with open(folder / f"{nama}_hasil.json") as f:
+            hasil = json.load(f)
+        with open(folder / f"{nama}_riwayat.csv") as f:
+            validasi = [float(b["akurasi_validasi"]) for b in csv.DictReader(f)]
+
+        hasil["epoch_dijalankan"] = len(validasi)
+        hasil["epoch_terbaik"] = validasi.index(max(validasi)) + 1
+        return hasil
+
+    persen = lambda x: f"{angka(100 * x, 1)}%"
+    garis = "-" * 104
+
+    print(f"\n{'=' * 104}")
+    print("EARLY STOPPING  (tanpa = training sebelumnya, 15 epoch; dengan = training baru)")
+    print("=" * 104)
+    print(
+        f"{'':<34}"
+        + "".join(f"  {JUDUL[n] + ' ' + k:>16}" for n in NAMA_MODEL for k in ("tanpa", "dengan"))
+    )
+    print(garis)
+
+    pasang = {n: (baca(n, lama_dir), baca(n, FOLDER_HASIL)) for n in NAMA_MODEL}
+    baris = [
+        ("Epoch maksimal", lambda h: str(h.get("epoch_maksimal", h["epoch_dijalankan"]))),
+        ("Epoch dijalankan", lambda h: str(h["epoch_dijalankan"])),
+        ("Epoch terbaik (disimpan)", lambda h: str(h["epoch_terbaik"])),
+        ("Berhenti lebih awal", lambda h: "ya" if h.get("berhenti_lebih_awal") else "tidak"),
+        ("Total waktu latih (menit)", lambda h: angka(h["waktu_latih_detik"] / 60, 1)),
+        ("Akurasi validasi terbaik", lambda h: persen(h["akurasi_validasi_terbaik"])),
+        ("Akurasi uji", lambda h: persen(h["akurasi_uji"])),
+    ]
+
+    for label, ambil in baris:
+        isi = "".join(f"  {ambil(h):>16}" for n in NAMA_MODEL for h in pasang[n])
+        print(f"{label:<34}{isi}")
+
+    print(garis)
+    for n in NAMA_MODEL:
+        lama, baru = pasang[n]
+        selisih = (baru["waktu_latih_detik"] - lama["waktu_latih_detik"]) / 60
+        print(
+            f"{JUDUL[n]}: epoch {lama['epoch_dijalankan']} -> {baru['epoch_dijalankan']}, "
+            f"waktu latih {'+' if selisih >= 0 else '-'}{angka(abs(selisih), 1)} menit, akurasi uji "
+            f"{persen(lama['akurasi_uji'])} -> {persen(baru['akurasi_uji'])}."
+        )
+
+
 # Menyusun analisis singkat dari angka di tabel, supaya kalimatnya selalu cocok dengan datanya.
 def cetak_analisis(data):
     """Kalimat perbandingan: akurasi, pencocokan, ukuran, waktu latih, dan waktu proses."""
@@ -317,17 +372,22 @@ def cetak_analisis(data):
     print("\nANALISIS")
     print("--------")
 
-    lebih = "ResNet50" if r["akurasi_class"] > v["akurasi_class"] else "VGG16"
-    print(
-        f"1. Menebak class: {lebih} lebih akurat "
-        f"(ResNet50 {persen(r['akurasi_class'])}, VGG16 {persen(v['akurasi_class'])})."
-    )
+    if r["akurasi_class"] == v["akurasi_class"]:
+        print(f"1. Menebak class: ResNet50 dan VGG16 sama ({persen(r['akurasi_class'])}).")
+    else:
+        lebih = "ResNet50" if r["akurasi_class"] > v["akurasi_class"] else "VGG16"
+        print(
+            f"1. Menebak class: {lebih} lebih akurat "
+            f"(ResNet50 {persen(r['akurasi_class'])}, VGG16 {persen(v['akurasi_class'])})."
+        )
 
     terbaik = min(("resnet50", "vgg16", "gabungan"), key=lambda n: data[n]["eer"])
+    rank_terbaik = max(("resnet50", "vgg16", "gabungan"), key=lambda n: data[n]["rank1"])
     print(
-        f"2. Pencocokan (yang dipakai aplikasi): {JUDUL[terbaik]} paling baik, EER "
-        f"{persen(data[terbaik]['eer'])} dan Rank-1 {persen(data[terbaik]['rank1'])}. "
-        f"Untuk ResNet50 dan VGG16 sendiri-sendiri, EER {persen(r['eer'])} dan {persen(v['eer'])}."
+        f"2. Pencocokan (yang dipakai aplikasi): EER terkecil {JUDUL[terbaik]} "
+        f"({persen(data[terbaik]['eer'])}), Rank-1 tertinggi {JUDUL[rank_terbaik]} "
+        f"({persen(data[rank_terbaik]['rank1'])}). EER ResNet50, VGG16, Gabungan: "
+        f"{persen(r['eer'])}, {persen(v['eer'])}, {persen(g['eer'])}."
     )
 
     print(
@@ -351,9 +411,16 @@ def cetak_analisis(data):
         "kecil yang jalan berurutan, sedangkan VGG16 sedikit layer tetapi besar."
     )
 
+    if terbaik == "gabungan" and rank_terbaik == "gabungan":
+        kalimat = "Gabungan paling akurat untuk mengenali orang"
+    else:
+        kalimat = (
+            f"Gabungan tidak selalu paling akurat (EER terkecil {JUDUL[terbaik]}, "
+            f"Rank-1 tertinggi {JUDUL[rank_terbaik]})"
+        )
     print(
-        "6. Pertimbangan: Gabungan paling akurat untuk mengenali orang, dengan biaya ukuran, waktu "
-        "latih, dan waktu proses yang paling besar. Pilih model dengan menimbang akurasi terhadap biaya itu."
+        f"6. Pertimbangan: {kalimat}, tetapi ukuran, waktu latih, dan waktu prosesnya yang paling "
+        "besar karena memakai dua model. Pilih model dengan menimbang akurasi terhadap biaya itu."
     )
 
 
@@ -379,6 +446,7 @@ def main():
 
     data["gabungan"] = gabungkan(data["resnet50"], data["vgg16"])
     cetak_perbandingan(data)
+    cetak_early_stopping()
     cetak_analisis(data)
 
 

@@ -1,0 +1,9 @@
+{
+  "model": "vgg16",
+  "jumlah_class": 212,
+  "akurasi_validasi_terbaik": 0.9412,
+  "akurasi_uji": 0.8899,
+  "waktu_latih_detik": 1521.5,
+  "jumlah_bobot": 135129108,
+  "ukuran_file_mb": 540.5
+}

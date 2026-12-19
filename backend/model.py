@@ -19,7 +19,7 @@ SEMUA_MODEL = ["gabungan", "resnet50", "vgg16"]
 GABUNGAN = ["resnet50", "vgg16"]
 
 # Dari titik EER data validasi (hasil/pencocokan_<model>.json), dinaikkan sedikit untuk webcam
-BATAS_BAWAAN = {"resnet50": 0.45, "vgg16": 0.35, "gabungan": 0.42}
+BATAS_BAWAAN = {"resnet50": 0.44, "vgg16": 0.32, "gabungan": 0.42}
 
 # Normalisasi ImageNet, sama dengan saat training
 RATA_IMAGENET = torch.tensor([0.485, 0.456, 0.406]).view(3, 1, 1)

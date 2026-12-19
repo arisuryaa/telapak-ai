@@ -128,7 +128,7 @@ def create_app(database_url=None):
             }
         )
         # {"model_tersedia": ["gabungan", "resnet50", "vgg16"], "model_siap": true, "jumlah_sampel": 8,
-        #  "batas_bawaan": {"gabungan": 0.42, "resnet50": 0.45, "vgg16": 0.35},
+        #  "batas_bawaan": {"gabungan": 0.42, "resnet50": 0.44, "vgg16": 0.32},
         #  "batas_min": 0.05, "batas_maks": 1.0}
 
     # Mengenali pemilik telapak dari satu foto: ROI, embedding, jarak ke tangan terdaftar,
