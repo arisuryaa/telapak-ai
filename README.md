@@ -172,8 +172,11 @@ palsu.
   diganti supaya menebak 212 class telapak. Ini disebut **fine-tuning**.
 - Setiap foto latih diubah sedikit secara acak (diputar ±10°, digeser, kecerahan dan kontras ±30%)
   supaya model tidak menghafal. Ini disebut **augmentasi**.
-- 15 epoch, batch 32, optimizer AdamW, learning rate 0,0001.
+- Maksimal 15 epoch, batch 32, optimizer AdamW, learning rate 0,0001.
 - Setiap epoch diuji dengan data validasi; epoch terbaik disimpan ke `model/<model>.pt`.
+- **Early stopping:** training berhenti lebih awal kalau akurasi validasi tidak naik selama 5 epoch
+  berturut-turut (`--sabar 5`, bawaan). Bobot yang dipakai tetap dari epoch terbaik. Pakai
+  `--sabar 0` untuk mematikannya.
 
 Inti proses training, sama untuk setiap batch:
 

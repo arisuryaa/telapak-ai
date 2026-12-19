@@ -208,7 +208,11 @@ def kumpulkan(nama):
     cocok = baca_json(f"pencocokan_{nama}.json")["uji"]
 
     with open(FOLDER_HASIL / f"{nama}_riwayat.csv") as f:
-        jumlah_epoch = len(list(csv.DictReader(f)))
+        riwayat = list(csv.DictReader(f))
+
+    jumlah_epoch = len(riwayat)  # epoch yang benar-benar dijalankan (bisa kurang dari maksimal)
+    validasi = [float(b["akurasi_validasi"]) for b in riwayat]
+    epoch_terbaik = validasi.index(max(validasi)) + 1  # epoch yang bobotnya disimpan
 
     kelas = hasil["jumlah_class"]
     lengkap = buat_struktur(nama, kelas)
@@ -221,7 +225,8 @@ def kumpulkan(nama):
         "mac": mac,
         "ukuran_mb": hasil["ukuran_file_mb"],
         "waktu_latih": hasil["waktu_latih_detik"],
-        "jumlah_epoch": jumlah_epoch,
+        "teks_epoch": f"{jumlah_epoch} (terbaik {epoch_terbaik})",
+        "waktu_per_epoch": hasil["waktu_latih_detik"] / jumlah_epoch,
         "waktu_inferensi_ms": ukur_waktu_ms(embedding),
         "akurasi_class": hasil["akurasi_uji"],
         "eer": cocok["eer"],
@@ -229,7 +234,7 @@ def kumpulkan(nama):
         "lengkap": lengkap,
     }
     # {"parameter_latih": 23942420, "parameter_embedding": 23507904, "mac": 1090000000,
-    #  "ukuran_mb": 96.1, "waktu_latih": 449.3, "jumlah_epoch": 15, "waktu_inferensi_ms": 12.7,
+    #  "ukuran_mb": 96.1, "waktu_latih": 449.3, "teks_epoch": "15 (terbaik 14)", "waktu_inferensi_ms": 12.7,
     #  "akurasi_class": 0.9336, "eer": 0.0437, "rank1": 0.9108, ...}
 
 
@@ -245,7 +250,8 @@ def gabungkan(resnet, vgg):
         "mac": jumlah("mac"),
         "ukuran_mb": round(jumlah("ukuran_mb"), 1),
         "waktu_latih": jumlah("waktu_latih"),
-        "jumlah_epoch": resnet["jumlah_epoch"],
+        "teks_epoch": f"{resnet['teks_epoch'].split()[0]} + {vgg['teks_epoch'].split()[0]}",
+        "waktu_per_epoch": jumlah("waktu_per_epoch"),
         "waktu_inferensi_ms": jumlah("waktu_inferensi_ms"),
         "akurasi_class": None,
         "eer": cocok["eer"],
@@ -266,10 +272,8 @@ def cetak_perbandingan(data):
         ("MAC per citra 128×128×3 (juta)", lambda d: angka(d["mac"] / 1e6)),
         ("Ukuran file model (MB)", lambda d: angka(d["ukuran_mb"], 1)),
         ("Total waktu latih", lambda d: teks_menit(d["waktu_latih"])),
-        (
-            "Waktu latih per epoch",
-            lambda d: f"{angka(d['waktu_latih'] / d['jumlah_epoch'], 1)} detik",
-        ),
+        ("Epoch dijalankan (epoch terbaik)", lambda d: d["teks_epoch"]),
+        ("Waktu latih per epoch", lambda d: f"{angka(d['waktu_per_epoch'], 1)} detik"),
         ("Waktu proses 1 citra (ms)", lambda d: angka(d["waktu_inferensi_ms"], 1)),
         ("Akurasi tebak class (uji)", lambda d: persen(d["akurasi_class"])),
         ("EER pencocokan (uji), makin kecil makin baik", lambda d: persen(d["eer"])),
@@ -296,9 +300,11 @@ def cetak_perbandingan(data):
 
     print(garis)
     print(
-        "Gabungan tidak dilatih sendiri: parameter, ukuran, waktu latih, dan waktu proses = jumlah"
+        "Gabungan tidak dilatih sendiri: parameter, ukuran, waktu latih, waktu per epoch, dan waktu"
     )
-    print("ResNet50 + VGG16. Akurasi tebak class hanya ada untuk model yang dilatih.")
+    print(
+        "proses = jumlah ResNet50 + VGG16. Akurasi tebak class hanya ada untuk model yang dilatih."
+    )
 
 
 # Menyusun analisis singkat dari angka di tabel, supaya kalimatnya selalu cocok dengan datanya.
